@@ -39,6 +39,12 @@ namespace
     // Monster files are a few kilobytes; anything far bigger isn't one.
     constexpr qint64 kMaxFileSize = 4 * 1024 * 1024;
 
+    // Excluded tags' text: a red that reads on the view's background.
+    QColor excludedColor(const QWidget *view)
+    {
+        return view->palette().color(QPalette::Base).lightness() < 128 ? QColor(255, 120, 120) : QColor(190, 0, 0);
+    }
+
     QString levelText(const QJsonValue &level)
     {
         if (level.isDouble())
@@ -70,7 +76,8 @@ MonsterList::MonsterList(QWidget *parent) : QWidget(parent)
     tags_->setSelectionMode(QAbstractItemView::MultiSelection);
     tags_->setSpacing(2);
     tags_->setMaximumHeight(fontMetrics().height() * 4);
-    tags_->setToolTip(tr("Show only creatures and hazards with the selected tags\n"
+    tags_->setToolTip(tr("Click a tag to show only creatures and hazards with it, again to hide\n"
+                         "the ones with it (struck through), a third time to clear it\n"
                          "(of tags in one namespace, such as environment:..., any one will do)"));
     layout->addWidget(tags_);
 
@@ -84,7 +91,12 @@ MonsterList::MonsterList(QWidget *parent) : QWidget(parent)
     tree_->setUniformRowHeights(true);
     layout->addWidget(tree_, 1);
 
-    connect(filter_, &QLineEdit::textChanged, this, [this] { rebuildTree(); });
+    // Typed exclusions ("!ghost") show on the tags too.
+    connect(filter_, &QLineEdit::textChanged, this, [this] {
+        updateChips();
+        updateTagChecks();
+        rebuildTree();
+    });
     // Enter in the filter opens the first monster it shows.
     connect(filter_, &QLineEdit::returnPressed, this, [this] {
         for (QTreeWidgetItemIterator it(tree_); *it; ++it)
@@ -97,12 +109,37 @@ MonsterList::MonsterList(QWidget *parent) : QWidget(parent)
             }
         }
     });
+    // A click cycles a chip: off -> selected (checked) -> excluded -> off.
+    // Qt only toggles the selection, so the chip whose selection no longer
+    // shows its state is the one clicked.
     connect(tags_, &QListWidget::itemSelectionChanged, this, [this] {
-        checkedTags_.clear();
-        for (const QListWidgetItem *item : tags_->selectedItems())
+        for (int row = 0; row < tags_->count(); ++row)
         {
-            checkedTags_ << item->data(kTagKeyRole).toString();
+            const QListWidgetItem *item = tags_->item(row);
+            const QString key = item->data(kTagKeyRole).toString();
+            const bool shown = checkedTags_.contains(key) && !isExcluded(key);
+            if (item->isSelected() == shown || !lockReason(key).isEmpty())
+            {
+                continue;
+            }
+            const QString inside = key + QLatin1Char(':');
+            if (shown)
+            {
+                checkedTags_.removeAll(key);
+                checkedTags_.removeIf([&](const QString &checked) { return checked.startsWith(inside); });
+                excludedTags_.removeIf([&](const QString &excluded) { return excluded.startsWith(inside); });
+                excludedTags_ << key;
+            }
+            else if (excludedTags_.contains(key))
+            {
+                excludedTags_.removeAll(key);
+            }
+            else
+            {
+                checkedTags_ << key;
+            }
         }
+        updateChips();
         rebuildTree();
     });
     // A click or the keyboard picks a monster.
@@ -239,9 +276,12 @@ void MonsterList::useTagTree()
     tagTree_ = new QTreeWidget;
     tagTree_->setHeaderHidden(true);
     tagTree_->setUniformRowHeights(true);
-    tagTree_->setToolTip(tr("Show only creatures and hazards with the checked tags\n"
+    tagTree_->setToolTip(tr("Click a tag's box to show only creatures and hazards with it, again to hide\n"
+                            "the ones with it (struck through), a third time to clear it\n"
                             "(of tags in one namespace, such as environment:..., any one will do;\n"
-                            "a namespace means any tag in it)"));
+                            "a namespace means any tag in it)\n"
+                            "Inside a checked namespace, a click hides a tag or brings it back,\n"
+                            "and the rest of the namespace stays shown"));
     tagTree_->setContextMenuPolicy(Qt::CustomContextMenu);
     tagSplitter_ = new QSplitter(Qt::Horizontal);
     tagSplitter_->setChildrenCollapsible(false);
@@ -254,22 +294,36 @@ void MonsterList::useTagTree()
     box->addWidget(tagSplitter_, 1);
 
     connect(tagTree_, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *item) {
-        // As in a file tree: a namespace checks or unchecks everything
-        // inside; unchecking something inside unchecks the namespaces
-        // above it (they go partly checked).
+        // A click cycles a box: off (or partly checked) -> checked ->
+        // excluded -> off, from the state it had (not what Qt just set).
+        // As in a file tree, a namespace checks everything inside. Excluding
+        // something inside a checked namespace leaves the namespace checked
+        // (all of it but that), and clearing that exclusion checks it again
+        // with the namespace. Boxes locked as excluded (by the filter text
+        // or a namespace above) stay as they are.
         const QString key = item->data(0, kTagKeyRole).toString();
-        const QString inside = key + QLatin1Char(':');
-        checkedTags_.removeIf([&](const QString &checked) { return checked == key || checked.startsWith(inside); });
-        if (item->checkState(0) == Qt::Checked)
+        if (!lockReason(key).isEmpty())
         {
-            checkedTags_ << key;
+            updateTagChecks();
+            return;
+        }
+        const QString inside = key + QLatin1Char(':');
+        const bool wasChecked = checkedTags_.contains(key);
+        checkedTags_.removeIf([&](const QString &checked) { return checked == key || checked.startsWith(inside); });
+        if (excludedTags_.contains(key))
+        {
+            excludedTags_.removeAll(key);
+        }
+        else if (wasChecked)
+        {
+            // The namespaces above stay checked: the exclusion is an
+            // exception inside them, as typing it would be.
+            excludedTags_.removeIf([&](const QString &excluded) { return excluded.startsWith(inside); });
+            excludedTags_ << key;
         }
         else
         {
-            for (QTreeWidgetItem *above = item->parent(); above; above = above->parent())
-            {
-                checkedTags_.removeAll(above->data(0, kTagKeyRole).toString());
-            }
+            checkedTags_ << key;
         }
         spreadTagChecks();
         updateTagChecks();
@@ -286,10 +340,11 @@ void MonsterList::useTagTree()
         QMenu menu(tagTree_);
         QAction *clear = menu.addAction(tr("Clear Tag Selection"), this, [this] {
             checkedTags_.clear();
+            excludedTags_.clear();
             updateTagChecks();
             rebuildTree();
         });
-        clear->setEnabled(!checkedTags_.isEmpty());
+        clear->setEnabled(!checkedTags_.isEmpty() || !excludedTags_.isEmpty());
         menu.exec(tagTree_->viewport()->mapToGlobal(pos));
     });
     tags_->hide();
@@ -326,6 +381,7 @@ void MonsterList::rebuildTags()
     }
     // Checks on tags no monster has any more go.
     checkedTags_.removeIf([this](const QString &key) { return !tagKeys_.contains(key); });
+    excludedTags_.removeIf([this](const QString &key) { return !tagKeys_.contains(key); });
 
     if (tagTree_)
     {
@@ -348,8 +404,8 @@ void MonsterList::rebuildTags()
     {
         auto *item = new QListWidgetItem(it.value(), tags_);
         item->setData(kTagKeyRole, it.key());
-        item->setSelected(checkedTags_.contains(it.key()));
     }
+    updateChips();
     tags_->setVisible(!chips.isEmpty());
 }
 
@@ -389,7 +445,10 @@ void MonsterList::spreadTagChecks()
             above = above.section(QLatin1Char(':'), 0, -2);
             if (checked.contains(above))
             {
-                checked.insert(key);
+                if (!isExcluded(key)) // an exclusion inside stays one
+                {
+                    checked.insert(key);
+                }
                 break;
             }
         }
@@ -445,6 +504,13 @@ void MonsterList::updateTagChecks()
     for (QTreeWidgetItemIterator it(tagTree_); *it; ++it)
     {
         const QString key = (*it)->data(0, kTagKeyRole).toString();
+        if (isExcluded(key))
+        {
+            (*it)->setCheckState(0, Qt::Unchecked);
+            showExcluded(*it, lockReason(key));
+            continue;
+        }
+        clearExcludedLook(*it);
         const QString inside = key + QLatin1Char(':');
         Qt::CheckState state = Qt::Unchecked;
         if (checkedTags_.contains(key))
@@ -460,8 +526,115 @@ void MonsterList::updateTagChecks()
     }
 }
 
+// Selected for a checked tag; excluded ones unselected and struck through.
+void MonsterList::updateChips()
+{
+    if (tagTree_)
+    {
+        return;
+    }
+    const QSignalBlocker block(tags_);
+    for (int row = 0; row < tags_->count(); ++row)
+    {
+        QListWidgetItem *item = tags_->item(row);
+        const QString key = item->data(kTagKeyRole).toString();
+        if (isExcluded(key))
+        {
+            item->setSelected(false);
+            showExcluded(item, lockReason(key));
+        }
+        else
+        {
+            item->setSelected(checkedTags_.contains(key));
+            clearExcludedLook(item);
+        }
+    }
+}
+
+void MonsterList::showExcluded(QTreeWidgetItem *item, const QString &reason)
+{
+    QFont font = tagTree_->font();
+    font.setStrikeOut(true);
+    item->setFont(0, font);
+    item->setForeground(0, excludedColor(tagTree_));
+    item->setToolTip(0, reason);
+}
+
+void MonsterList::showExcluded(QListWidgetItem *item, const QString &reason)
+{
+    QFont font = tags_->font();
+    font.setStrikeOut(true);
+    item->setFont(font);
+    item->setForeground(excludedColor(tags_));
+    item->setToolTip(reason);
+}
+
+// Back to the view's own look (and its tooltip).
+void MonsterList::clearExcludedLook(QTreeWidgetItem *item)
+{
+    item->setData(0, Qt::FontRole, QVariant());
+    item->setData(0, Qt::ForegroundRole, QVariant());
+    item->setData(0, Qt::ToolTipRole, QVariant());
+}
+
+void MonsterList::clearExcludedLook(QListWidgetItem *item)
+{
+    item->setData(Qt::FontRole, QVariant());
+    item->setData(Qt::ForegroundRole, QVariant());
+    item->setData(Qt::ToolTipRole, QVariant());
+}
+
+QStringList MonsterList::typedExclusions() const
+{
+    QStringList keys;
+    for (const QString &word : filter_->text().split(QLatin1Char(' '), Qt::SkipEmptyParts))
+    {
+        if (monster::isExclusionMark(word.front()))
+        {
+            if (const QString key = monster::tagKey(word.mid(1)); !key.isEmpty())
+            {
+                keys << key;
+            }
+        }
+    }
+    return keys;
+}
+
+QString MonsterList::lockReason(const QString &key) const
+{
+    for (const QString &typed : typedExclusions())
+    {
+        if (monster::tagsContainRun({key}, typed))
+        {
+            return tr("Excluded by filter");
+        }
+    }
+    for (const QString &excluded : excludedTags_)
+    {
+        if (excluded != key && monster::tagWithin(key, excluded))
+        {
+            return tr("Excluded with %1").arg(excluded);
+        }
+    }
+    return QString();
+}
+
+bool MonsterList::isExcluded(const QString &key) const
+{
+    return excludedTags_.contains(key) || !lockReason(key).isEmpty();
+}
+
 bool MonsterList::matches(const Entry &entry) const
 {
+    // Tags clicked to excluded hide every monster with them (or inside).
+    for (const QString &tag : entry.tags)
+    {
+        if (std::any_of(excludedTags_.begin(), excludedTags_.end(),
+                        [&](const QString &key) { return monster::tagWithin(tag, key); }))
+        {
+            return false;
+        }
+    }
     if (!monster::tagsMatch(entry.tags, checkedTags_))
     {
         return false;
@@ -471,6 +644,17 @@ bool MonsterList::matches(const Entry &entry) const
                                  .join(QLatin1Char(' '));
     for (const QString &word : filter_->text().split(QLatin1Char(' '), Qt::SkipEmptyParts))
     {
+        // A leading -, ~ or ! excludes by tags only ("!ghost" hides any tag
+        // with a ghost part, at any depth); a lone symbol does nothing.
+        if (monster::isExclusionMark(word.front()))
+        {
+            if (const QString key = monster::tagKey(word.mid(1));
+                !key.isEmpty() && monster::tagsContainRun(entry.tags, key))
+            {
+                return false;
+            }
+            continue;
+        }
         // A word naming a tag or namespace ("environment:", "environment:ocean")
         // matches it and everything inside; other words match any text.
         if (word.contains(QLatin1Char(':')))

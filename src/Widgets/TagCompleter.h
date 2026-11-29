@@ -27,7 +27,8 @@ public:
     {
         Tags,   // the form's Tags box: tags separated by commas; ones the
                 // box already has aren't offered again
-        Filter, // a filter box: words separated by spaces
+        Filter, // a filter box: words separated by spaces; after a
+                // leading -, ~ or ! (exclusion) the rest is completed
     };
 
     // Works on `edit` (and is deleted with it).

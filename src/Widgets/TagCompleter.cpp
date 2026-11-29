@@ -74,6 +74,11 @@ qsizetype TagCompleter::segmentStart() const
     {
         ++start;
     }
+    // A filter word's leading -, ~ or ! (exclusion) stays: completes after it.
+    if (mode_ == Mode::Filter && start < before.size() && monster::isExclusionMark(before.at(start)))
+    {
+        ++start;
+    }
     return start;
 }
 

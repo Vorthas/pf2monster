@@ -12,6 +12,7 @@
 class QFileSystemWatcher;
 class QLineEdit;
 class QListWidget;
+class QListWidgetItem;
 class TagCompleter;
 class QMenu;
 class QSplitter;
@@ -88,6 +89,17 @@ private:
     void fillTagTree(const QStringList &all);
     void spreadTagChecks();
     void updateTagChecks();
+    void updateChips();
+    void showExcluded(QTreeWidgetItem *item, const QString &reason);
+    void showExcluded(QListWidgetItem *item, const QString &reason);
+    void clearExcludedLook(QTreeWidgetItem *item);
+    void clearExcludedLook(QListWidgetItem *item);
+    // The keys the filter box excludes ("!ghost" -> "ghost").
+    QStringList typedExclusions() const;
+    // Why a tag's box is excluded without being clickable (the filter
+    // text, or an excluded namespace above it); empty if it isn't.
+    QString lockReason(const QString &key) const;
+    bool isExcluded(const QString &key) const;
     bool matches(const Entry &entry) const;
 
     QString folder_;
@@ -95,6 +107,7 @@ private:
     std::vector<Entry> entries_;
     QList<QAction *> contextActions_;
     QStringList checkedTags_;  // keys (monster::tagKey), chips or tree
+    QStringList excludedTags_; // keys clicked to excluded, chips or tree
     QSet<QString> tagKeys_;    // every tag and namespace in the collection
     QSet<QString> plainTagKeys_; // those some monster has as a tag itself
     QSet<QString> expandedTags_; // the tag tree's open namespaces

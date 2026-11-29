@@ -35,6 +35,32 @@ namespace monster
                (own.size() == key.size() || own.at(key.size()) == QLatin1Char(':'));
     }
 
+    bool isExclusionMark(QChar c)
+    {
+        return c == QLatin1Char('-') || c == QLatin1Char('~') || c == QLatin1Char('!');
+    }
+
+    bool tagsContainRun(const QStringList &tags, const QString &key)
+    {
+        const QStringList run = key.split(QLatin1Char(':'), Qt::SkipEmptyParts);
+        if (run.isEmpty())
+        {
+            return false;
+        }
+        for (const QString &tag : tags)
+        {
+            const QStringList path = tagKey(tag).split(QLatin1Char(':'), Qt::SkipEmptyParts);
+            for (qsizetype start = 0; start + run.size() <= path.size(); ++start)
+            {
+                if (std::equal(run.begin(), run.end(), path.begin() + start))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     bool tagsMatch(const QStringList &tags, const QStringList &checkedKeys)
     {
         QHash<QString, QStringList> groups; // top namespace -> checked keys

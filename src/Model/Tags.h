@@ -26,6 +26,16 @@ namespace monster
     // Whether the tag is the one `key` names or inside it.
     bool tagWithin(const QString &tag, const QString &key);
 
+    // Whether `c` starts an excluding word in a filter box (-, ~ or !,
+    // all the same: "!ghost").
+    bool isExclusionMark(QChar c);
+
+    // Whether some tag has the parts of `key` as a run anywhere in its path,
+    // whole parts: "ghost" is in "creaturetype:undead:ghost" and
+    // "ghost:poltergeist", "undead:ghost" in the first; "gho" in neither.
+    // For the filter box's exclusions ("!ghost").
+    bool tagsContainRun(const QStringList &tags, const QString &key);
+
     // Whether a monster with `tags` passes the checked tags (keys). Checked
     // tags group by their top namespace (a plain tag is its own group, and a
     // plain "environment" joins the environment group): any one of a group
