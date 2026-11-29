@@ -519,12 +519,14 @@ void MonsterList::rebuildTree()
     };
     Node tree;
     const QDir root(folder_);
+    int shown = 0;
     for (const Entry &entry : entries_)
     {
         if (!matches(entry))
         {
             continue;
         }
+        ++shown;
         const QString path = root.relativeFilePath(QFileInfo(entry.path).absolutePath());
         QStringList parts = path == QLatin1String(".") ? QStringList() : path.split(QLatin1Char('/'));
         if (parts.size() > kMaxDepth)
@@ -586,6 +588,8 @@ void MonsterList::rebuildTree()
         addEntries(parent, node.entries);
     };
     addNode(nullptr, tree);
+    // How many the filter and tags let through (all of them without one).
+    tree_->setHeaderLabels({tr("Creature or Hazard (%1)").arg(shown), tr("Level")});
     if (currentItem)
     {
         tree_->setCurrentItem(currentItem);
