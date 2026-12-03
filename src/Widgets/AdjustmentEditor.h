@@ -78,21 +78,34 @@ public:
     PairListEditor(const QString &fromPlaceholder, const QString &toPlaceholder, const QString &addLabel,
                    QWidget *parent = nullptr);
 
+    // {"from": "to"}, or with an "only when" box {"from": {"to": "...",
+    // "when": "..."}} for the rows that have a condition.
     void setPairs(const QJsonObject &pairs);
     // The complete pairs (both boxes filled).
     QJsonObject pairs() const;
-    // The rows with only one box filled.
+    // The rows with only one box filled (or only a condition).
     int incompleteRows() const;
+    // The conditions typed in the "only when" boxes.
+    QStringList whens() const;
     std::function<void()> onEdited;
     // Offered while typing in the first box of rows added afterwards.
     QStringList fromSuggestions;
+    // Non-empty: each row has an "only when" box with this grey text (set
+    // before any rows are added).
+    QString whenPlaceholder;
 
 private:
-    void addRow(const QString &from, const QString &to);
+    void addRow(const QString &from, const QString &to, const QString &when = QString());
 
+    struct Row
+    {
+        QLineEdit *from = nullptr;
+        QLineEdit *to = nullptr;
+        QLineEdit *when = nullptr; // null without whenPlaceholder
+    };
     QString fromPlaceholder_, toPlaceholder_;
     QVBoxLayout *rows_ = nullptr;
-    QList<std::pair<QLineEdit *, QLineEdit *>> edits_;
+    QList<Row> edits_;
 };
 
 // Homebrew > Adjustments and Templates...: an adjustment or template, the
@@ -158,6 +171,7 @@ private:
     QSpinBox *hp_ = nullptr;
     QSpinBox *spellBonus_ = nullptr;
     QPlainTextEdit *abilityDcs_ = nullptr;
+    QPlainTextEdit *attributes_ = nullptr;
     // Traits.
     QLineEdit *traits_ = nullptr;
     QLineEdit *removeTraits_ = nullptr;

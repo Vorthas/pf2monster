@@ -179,7 +179,12 @@ namespace monster
             const QJsonObject swaps = changes.value(QStringLiteral("replaceOrAdd")).toObject();
             for (auto it = swaps.begin(); it != swaps.end(); ++it)
             {
-                m.replaceOrAdd.emplace_back(it.key(), it.value().toString());
+                // "dwarf", or {"to": "mutant", "when": "mutant"}.
+                const QJsonObject o = it.value().toObject();
+                m.replaceOrAdd.push_back({it.key(),
+                                          it.value().isObject() ? o.value(QStringLiteral("to")).toString()
+                                                                : it.value().toString(),
+                                          o.value(QStringLiteral("when")).toString()});
             }
             m.languagesAlways = changes.value(QStringLiteral("languagesAlways")).toBool();
             m.removeLanguages = readStrings(changes.value(QStringLiteral("removeLanguages")));
@@ -305,6 +310,29 @@ namespace monster
                 spell.when = o.value(QStringLiteral("when")).toString();
                 spell.attack = o.value(QStringLiteral("attack")).toBool();
                 m.innateSpells.push_back(spell);
+            }
+            for (const QJsonValue &v : changes.value(QStringLiteral("attributes")).toArray())
+            {
+                const QJsonObject o = v.toObject();
+                Modifier::AttributeChange change;
+                change.attribute = o.value(QStringLiteral("attribute")).toString().trimmed().toLower();
+                if (o.contains(QStringLiteral("set")))
+                {
+                    change.set = o.value(QStringLiteral("set")).toInt();
+                }
+                change.change = o.value(QStringLiteral("change")).toInt();
+                if (o.contains(QStringLiteral("min")))
+                {
+                    change.min = o.value(QStringLiteral("min")).toInt();
+                }
+                if (o.contains(QStringLiteral("max")))
+                {
+                    change.max = o.value(QStringLiteral("max")).toInt();
+                }
+                if (!change.attribute.isEmpty())
+                {
+                    m.attributeChanges.push_back(change);
+                }
             }
             const QJsonObject set = changes.value(QStringLiteral("attributeSet")).toObject();
             for (auto it = set.begin(); it != set.end(); ++it)
@@ -482,7 +510,7 @@ namespace monster
                                      "dialog", "appliesTo", "group", "optional", "order", "source",
                                      "license", "changes", "abilities", "strikes", "choices", "note"};
         const QSet<QString> kChangeKeys{
-            "abilityDcs", "attributeMin", "attributeSet", "bonus", "bonusSkip", "convertStrike", "derivedSpeeds",
+            "abilityDcs", "attributeMin", "attributeSet", "attributes", "bonus", "bonusSkip", "convertStrike", "derivedSpeeds",
             "domainSpells", "editAbilities", "splitAreaDamage", "grow", "hp", "hpAbilities", "immunities", "innateSpells",
             "items", "landSpeed", "landToFly", "languageExtras", "languages", "languagesAlways", "level", "livingType",
             "lores", "newSkills", "rarity", "reach", "recallKnowledge", "removeImmunities", "removeLanguages", "removeLiving",
@@ -501,6 +529,7 @@ namespace monster
         const QSet<QString> kAbilityDcsKeys{"change", "match", "when"};
         const QSet<QString> kRemoveImmunityKeys{"type", "when"};
         const QSet<QString> kAppliesToKeys{"min", "max", "traits"};
+        const QSet<QString> kAttributeKeys{"attribute", "set", "change", "min", "max"};
 
         // The keys inside a "changes" object's lists that can be checked
         // too: "abilityDcs" entries.
@@ -574,6 +603,19 @@ namespace monster
             checkKeys(path, text, root.value(QStringLiteral("changes")).toObject(), kChangeKeys,
                       QStringLiteral("in \"changes\""));
             checkChangeLists(path, text, root.value(QStringLiteral("changes")).toObject());
+            for (const QJsonValue &v : root.value(QStringLiteral("changes")).toObject().value(QStringLiteral("attributes")).toArray())
+            {
+                const QJsonObject o = v.toObject();
+                checkKeys(path, text, o, kAttributeKeys, QStringLiteral("in an attribute change"));
+                const QString attribute = o.value(QStringLiteral("attribute")).toString().trimmed().toLower();
+                if (std::find(kAbilities.begin(), kAbilities.end(), attribute) == kAbilities.end())
+                {
+                    problem(QStringLiteral("attributes"),
+                            QStringLiteral("\"%1\" in \"attributes\" isn't an attribute (strength, dexterity, "
+                                           "constitution, intelligence, wisdom or charisma), so it changes nothing")
+                                .arg(o.value(QStringLiteral("attribute")).toString()));
+                }
+            }
             for (const QJsonValue &v : root.value(QStringLiteral("abilities")).toArray())
             {
                 checkKeys(path, text, v.toObject(), kAbilityKeys, QStringLiteral("in an ability"));
@@ -2888,17 +2930,36 @@ namespace monster
             return options;
         }
 
-        // Whether it has one of the traits, its creature type included
-        // (whole names, any case).
-        bool hasAnyTrait(const Monster &m, const QStringList &traits)
+        // Whether it fits Modifier::onlyTraits: one of the traits (when any
+        // are listed without "!") and none of those with "!", its creature
+        // type included (whole names, any case).
+        bool fitsTraits(const Monster &m, const QStringList &traits)
         {
             const QStringList own = splitList(m.traits).first;
-            return std::any_of(traits.begin(), traits.end(), [&](const QString &trait) {
+            auto has = [&](const QString &trait) {
                 return m.type.trimmed().compare(trait, Qt::CaseInsensitive) == 0 ||
                        std::any_of(own.begin(), own.end(), [&](const QString &o) {
                            return o.compare(trait, Qt::CaseInsensitive) == 0;
                        });
-            });
+            };
+            bool anyWanted = false;
+            bool hasWanted = false;
+            for (const QString &trait : traits)
+            {
+                if (trait.startsWith(QLatin1Char('!')))
+                {
+                    if (has(trait.mid(1).trimmed()))
+                    {
+                        return false;
+                    }
+                }
+                else
+                {
+                    anyWanted = true;
+                    hasWanted = hasWanted || has(trait);
+                }
+            }
+            return !anyWanted || hasWanted;
         }
 
         // `m`: the creature as the ones before it left it.
@@ -2906,7 +2967,7 @@ namespace monster
         {
             return (!mod.minLevel || level >= *mod.minLevel) &&
                    (!mod.maxLevel || level <= *mod.maxLevel) &&
-                   (mod.onlyTraits.isEmpty() || hasAnyTrait(m, mod.onlyTraits));
+                   (mod.onlyTraits.isEmpty() || fitsTraits(m, mod.onlyTraits));
         }
 
         // Whether any of the applied ones is only for some creatures (then
@@ -3070,8 +3131,12 @@ namespace monster
             {
                 replaceTrait(m, from, to);
             }
-            for (const auto &[from, to] : mod.replaceOrAdd)
+            for (const auto &[from, to, when] : mod.replaceOrAdd)
             {
+                if (!chosen(options, when))
+                {
+                    continue;
+                }
                 if (from.compare(kAnyAncestry, Qt::CaseInsensitive) == 0)
                 {
                     replaceAncestry(m, to);
@@ -3183,6 +3248,36 @@ namespace monster
             for (const auto &[key, value] : mod.attributeSet)
             {
                 m.stat(key).value = Value(value);
+            }
+            for (const Modifier::AttributeChange &c : mod.attributeChanges)
+            {
+                if (std::find(kAbilities.begin(), kAbilities.end(), c.attribute) == kAbilities.end())
+                {
+                    continue;
+                }
+                Stat &stat = m.stat(c.attribute);
+                if (c.set)
+                {
+                    stat.value = Value(*c.set);
+                    continue;
+                }
+                const std::optional<int> old = stat.value.number();
+                if (!old)
+                {
+                    continue;
+                }
+                int value = *old + c.change;
+                // Stopped at the limit, unless it was past it already.
+                if (c.min && value < *c.min)
+                {
+                    value = std::min(*old, *c.min);
+                }
+                if (c.max && value > *c.max)
+                {
+                    value = std::max(*old, *c.max);
+                }
+                // As written ("+3" -> "+4").
+                stat.value = add(stat.value, value - *old);
             }
             skillsToHighest(m, mod.skillsToHighest);
             raiseSkills(m, mod, options, level);
@@ -4046,7 +4141,7 @@ namespace monster
             }
         }
         auto given = [&](const Modifier &m) {
-            for (const auto &[from, to] : m.replaceOrAdd)
+            for (const auto &[from, to, when] : m.replaceOrAdd)
             {
                 if (from.compare(kAnyAncestry, Qt::CaseInsensitive) == 0 && !to.trimmed().isEmpty())
                 {

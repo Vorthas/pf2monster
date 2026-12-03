@@ -319,6 +319,108 @@ namespace
         return o;
     }
 
+    // An attribute's full name from what the user typed ("int",
+    // "Intelligence"), or empty if it isn't one.
+    QString attributeName(const QString &typed)
+    {
+        static const QList<std::pair<QString, QString>> names{
+            {"str", "strength"},     {"dex", "dexterity"}, {"con", "constitution"},
+            {"int", "intelligence"}, {"wis", "wisdom"},    {"cha", "charisma"}};
+        const QString word = typed.trimmed().toLower();
+        for (const auto &[shortName, full] : names)
+        {
+            if (word == shortName || word == full)
+            {
+                return full;
+            }
+        }
+        return QString();
+    }
+
+    // An "attributes" entry as the form's line: "intelligence = -4",
+    // "constitution +1", "intelligence -2 (min -4)". nullopt if it can't
+    // be written so.
+    std::optional<QString> attributeLine(const QJsonValue &value)
+    {
+        const QJsonObject o = value.toObject();
+        for (auto it = o.begin(); it != o.end(); ++it)
+        {
+            if (it.key() != QLatin1String("attribute") && it.key() != QLatin1String("set") &&
+                it.key() != QLatin1String("change") && it.key() != QLatin1String("min") &&
+                it.key() != QLatin1String("max"))
+            {
+                return std::nullopt;
+            }
+        }
+        const QString attribute = attributeName(o.value(QStringLiteral("attribute")).toString());
+        if (attribute.isEmpty())
+        {
+            return std::nullopt;
+        }
+        if (o.contains(QStringLiteral("set")))
+        {
+            if (o.contains(QStringLiteral("change")) || o.contains(QStringLiteral("min")) ||
+                o.contains(QStringLiteral("max")))
+            {
+                return std::nullopt;
+            }
+            return attribute + QStringLiteral(" = ") + QString::number(o.value(QStringLiteral("set")).toInt());
+        }
+        const int change = o.value(QStringLiteral("change")).toInt();
+        if (change == 0)
+        {
+            return std::nullopt;
+        }
+        QString line = attribute + QLatin1Char(' ') + (change > 0 ? QStringLiteral("+") : QString()) +
+                       QString::number(change);
+        for (const char *limit : {"min", "max"})
+        {
+            if (o.contains(QLatin1String(limit)))
+            {
+                line += QStringLiteral(" (%1 %2)").arg(QLatin1String(limit)).arg(o.value(QLatin1String(limit)).toInt());
+            }
+        }
+        return line;
+    }
+
+    // The other way: nullopt if the line isn't an attribute and a change.
+    std::optional<QJsonObject> attributeFromLine(const QString &text)
+    {
+        static const QRegularExpression parts(
+            QStringLiteral(R"(^([a-z]+)\s*(?:=\s*([+-]?\d+)|([+-]\d+)((?:\s*\(\s*(?:min|max)\s*[+-]?\d+\s*\))*))$)"),
+            QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression limit(QStringLiteral(R"(\(\s*(min|max)\s*([+-]?\d+)\s*\))"),
+                                              QRegularExpression::CaseInsensitiveOption);
+        const QRegularExpressionMatch match = parts.match(text.trimmed());
+        if (!match.hasMatch())
+        {
+            return std::nullopt;
+        }
+        const QString attribute = attributeName(match.captured(1));
+        if (attribute.isEmpty())
+        {
+            return std::nullopt;
+        }
+        QJsonObject o{{QStringLiteral("attribute"), attribute}};
+        if (!match.captured(2).isEmpty())
+        {
+            o.insert(QStringLiteral("set"), match.captured(2).toInt());
+            return o;
+        }
+        const int change = match.captured(3).toInt();
+        if (change == 0)
+        {
+            return std::nullopt;
+        }
+        o.insert(QStringLiteral("change"), change);
+        for (auto it = limit.globalMatch(match.captured(4)); it.hasNext();)
+        {
+            const QRegularExpressionMatch l = it.next();
+            o.insert(l.captured(1).toLower(), l.captured(2).toInt());
+        }
+        return o;
+    }
+
     // "removeImmunities" as the form's line: "fire, cold when burnable".
     // nullopt if an entry can't be written so.
     std::optional<QString> removeImmunitiesLine(const QJsonValue &value)
@@ -442,7 +544,7 @@ namespace
                                         "senses",    "languages",    "languagesAlways", "languageExtras", "removeLanguages", "removeImmunities", "landSpeed", "speeds",
                                         "size",      "immunities",   "resistances",    "weaknesses",   "hpAbilities",
                                         "saveNote",  "items",        "skillBenchmarks", "lores", "abilityDcs",
-                                        "strikeTraits", "strikeDamageAdd", "splitAreaDamage"};
+                                        "strikeTraits", "strikeDamageAdd", "splitAreaDamage", "attributes"};
         return keys;
     }
 
@@ -481,11 +583,11 @@ PairListEditor::PairListEditor(const QString &fromPlaceholder, const QString &to
     layout->addLayout(addRow);
     connect(add, &QPushButton::clicked, this, [this] {
         this->addRow(QString(), QString());
-        edits_.last().first->setFocus();
+        edits_.last().from->setFocus();
     });
 }
 
-void PairListEditor::addRow(const QString &from, const QString &to)
+void PairListEditor::addRow(const QString &from, const QString &to, const QString &when)
 {
     auto *row = new QWidget;
     auto *layout = new QHBoxLayout(row);
@@ -500,15 +602,27 @@ void PairListEditor::addRow(const QString &from, const QString &to)
     }
     auto *toEdit = new QLineEdit(to);
     toEdit->setPlaceholderText(toPlaceholder_);
+    QLineEdit *whenEdit = nullptr;
     auto *remove = new QPushButton(QObject::tr("Remove"));
     layout->addWidget(fromEdit, 1);
     layout->addWidget(new QLabel(QStringLiteral("\u2192")));
     layout->addWidget(toEdit, 1);
+    if (!whenPlaceholder.isEmpty())
+    {
+        whenEdit = new QLineEdit(when);
+        whenEdit->setPlaceholderText(whenPlaceholder);
+        layout->addWidget(new QLabel(QObject::tr("only when")));
+        layout->addWidget(whenEdit, 1);
+    }
     layout->addWidget(remove);
     rows_->addWidget(row);
-    edits_.push_back({fromEdit, toEdit});
-    for (QLineEdit *edit : {fromEdit, toEdit})
+    edits_.push_back({fromEdit, toEdit, whenEdit});
+    for (QLineEdit *edit : {fromEdit, toEdit, whenEdit})
     {
+        if (!edit)
+        {
+            continue;
+        }
         connect(edit, &QLineEdit::textEdited, this, [this] {
             if (onEdited)
             {
@@ -517,7 +631,7 @@ void PairListEditor::addRow(const QString &from, const QString &to)
         });
     }
     connect(remove, &QPushButton::clicked, this, [this, row, fromEdit] {
-        edits_.removeIf([fromEdit](const auto &pair) { return pair.first == fromEdit; });
+        edits_.removeIf([fromEdit](const Row &r) { return r.from == fromEdit; });
         row->deleteLater();
         if (onEdited)
         {
@@ -528,25 +642,39 @@ void PairListEditor::addRow(const QString &from, const QString &to)
 
 void PairListEditor::setPairs(const QJsonObject &pairs)
 {
-    for (const auto &[from, to] : edits_)
+    for (const Row &r : edits_)
     {
-        from->parentWidget()->deleteLater();
+        r.from->parentWidget()->deleteLater();
     }
     edits_.clear();
     for (auto it = pairs.begin(); it != pairs.end(); ++it)
     {
-        addRow(it.key(), it.value().toString());
+        const QJsonObject o = it.value().toObject();
+        addRow(it.key(), it.value().isObject() ? o.value(QStringLiteral("to")).toString() : it.value().toString(),
+               o.value(QStringLiteral("when")).toString());
     }
 }
 
 QJsonObject PairListEditor::pairs() const
 {
     QJsonObject out;
-    for (const auto &[from, to] : edits_)
+    for (const Row &r : edits_)
     {
-        if (!from->text().trimmed().isEmpty() && !to->text().trimmed().isEmpty())
+        const QString from = r.from->text().trimmed();
+        const QString to = r.to->text().trimmed();
+        if (from.isEmpty() || to.isEmpty())
         {
-            out.insert(from->text().trimmed(), to->text().trimmed());
+            continue;
+        }
+        QString when = r.when ? r.when->text() : QString();
+        when.remove(QRegularExpression(QStringLiteral(R"(\s+)")));
+        if (when.isEmpty())
+        {
+            out.insert(from, to);
+        }
+        else
+        {
+            out.insert(from, QJsonObject{{QStringLiteral("to"), to}, {QStringLiteral("when"), when}});
         }
     }
     return out;
@@ -555,11 +683,29 @@ QJsonObject PairListEditor::pairs() const
 int PairListEditor::incompleteRows() const
 {
     int count = 0;
-    for (const auto &[from, to] : edits_)
+    for (const Row &r : edits_)
     {
-        count += from->text().trimmed().isEmpty() != to->text().trimmed().isEmpty() ? 1 : 0;
+        const bool from = !r.from->text().trimmed().isEmpty();
+        const bool to = !r.to->text().trimmed().isEmpty();
+        const bool when = r.when && !r.when->text().trimmed().isEmpty();
+        count += (from != to || (when && !from)) ? 1 : 0;
     }
     return count;
+}
+
+QStringList PairListEditor::whens() const
+{
+    QStringList out;
+    for (const Row &r : edits_)
+    {
+        if (r.when && !r.when->text().trimmed().isEmpty())
+        {
+            QString when = r.when->text();
+            when.remove(QRegularExpression(QStringLiteral(R"(\s+)")));
+            out << when;
+        }
+    }
+    return out;
 }
 
 // ObjectListEditor.
@@ -845,7 +991,7 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
     levelsLayout->addWidget(maxLevel_);
     levelsLayout->addStretch();
     onlyTraits_ = new QLineEdit;
-    onlyTraits_->setPlaceholderText(tr("any; e.g. elemental, dragon"));
+    onlyTraits_->setPlaceholderText(tr("any; e.g. elemental, dragon; !construct, !undead to leave those out"));
     auto *appliesTo = new QWidget;
     auto *appliesLayout = new QVBoxLayout(appliesTo);
     appliesLayout->setContentsMargins(0, 0, 0, 0);
@@ -855,8 +1001,9 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
     traitsRow->addWidget(onlyTraits_, 1);
     appliesLayout->addLayout(traitsRow);
     addRow(form, tr("For creatures"), appliesTo, QStringLiteral("appliesTo"), false,
-           tr("Outside these levels, or for a creature without one of these traits (its creature type "
-              "counts), it changes nothing (and the form says so)"));
+           tr("Outside these levels it changes nothing (and the form says so). Traits (its creature type "
+              "counts): it needs one of those listed, and none of those with \"!\" (\"!elemental, !construct\": "
+              "any creature but elementals and constructs)."));
     id_ = new QLabel;
     id_->setEnabled(false);
     form->addRow(tr("Id"), id_);
@@ -895,6 +1042,11 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
            tr("Raises or lowers the DCs written in the abilities it already has (not its spells, and not the "
               "abilities this one adds). For each ability the first line that fits is used, so put the lines "
               "with words before a line without"));
+    attributes_ = lines(tr("constitution +1\nintelligence = -4\nintelligence -2 (min -4)"), 4);
+    addRow(form, tr("Attributes"), attributes_, QStringLiteral("attributes"), true,
+           tr("One per line: an attribute (or str, dex, con, int, wis, cha) and a change. \"+1\" or \"-2\" "
+              "changes it; \"= -4\" sets it; \"(min -4)\" or \"(max 4)\" after a change stops it there, and an "
+              "attribute already past that stays as it is."));
 
     // Traits.
     form->addRow(heading(tr("Traits")));
@@ -907,10 +1059,13 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
     replaceOrAdd_ = new PairListEditor(tr("the trait it has (human), or any ancestry"),
                                        tr("the trait it becomes, e.g. stonekin"), tr("Add a trait to replace"));
     replaceOrAdd_->fromSuggestions = {monster::kAnyAncestry};
+    replaceOrAdd_->whenPlaceholder = tr("always; or a choice, e.g. mutant");
     replaceOrAdd_->onEdited = edited;
     addRow(form, tr("Replace traits"), replaceOrAdd_, QStringLiteral("replaceOrAdd"), true,
            tr("A trait the creature has becomes another; if it doesn't have it, the other is added. "
-              "\"any ancestry\" replaces every ancestry trait it has (human, elf, your own ancestries)"));
+              "\"any ancestry\" replaces every ancestry trait it has (human, elf, your own ancestries). "
+              "\"only when\" names a choice (a checkbox's key, or abilities:rock-hide): the row is used only "
+              "when that choice is made"));
     rarity_ = combo({{"", tr("unchanged")}, {"uncommon", tr("at least uncommon")}, {"rare", tr("at least rare")},
                      {"unique", tr("unique")}, {"raise", tr("one step rarer")}});
     addRow(form, tr("Rarity"), rarity_, QStringLiteral("rarity"));
@@ -1289,7 +1444,7 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
                        static_cast<QWidget *>(lores_), static_cast<QWidget *>(onlyTraits_),
                        static_cast<QWidget *>(strikeTraitsAll_), static_cast<QWidget *>(strikeTraitsMelee_),
                        static_cast<QWidget *>(strikeDamageAll_), static_cast<QWidget *>(strikeDamageMelee_),
-                       static_cast<QWidget *>(splitAreaDamage_)})
+                       static_cast<QWidget *>(splitAreaDamage_), static_cast<QWidget *>(attributes_)})
     {
         watch(w);
     }
@@ -1452,6 +1607,42 @@ bool AdjustmentEditor::formShows(const QString &key, const QJsonValue &value, bo
     {
         return removeImmunitiesLine(value).has_value();
     }
+    if (key == QLatin1String("replaceOrAdd"))
+    {
+        // "dwarf", or {"to": "mutant", "when": "mutant"}.
+        const QJsonObject o = value.toObject();
+        for (auto it = o.begin(); it != o.end(); ++it)
+        {
+            if (it.value().isString())
+            {
+                continue;
+            }
+            const QJsonObject entry = it.value().toObject();
+            for (auto e = entry.begin(); e != entry.end(); ++e)
+            {
+                if ((e.key() != QLatin1String("to") && e.key() != QLatin1String("when")) || !e.value().isString())
+                {
+                    return false;
+                }
+            }
+            if (!it.value().isObject())
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+    if (key == QLatin1String("attributes"))
+    {
+        for (const QJsonValue &v : value.toArray())
+        {
+            if (!attributeLine(v))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
     if (key == QLatin1String("abilityDcs"))
     {
         for (const QJsonValue &v : value.toArray())
@@ -1607,6 +1798,15 @@ void AdjustmentEditor::fillForm(const QString &name, const QJsonObject &entry)
         }
     }
     abilityDcs_->setPlainText(dcLines.join(QLatin1Char('\n')));
+    QStringList attributeLines;
+    if (showsHere("attributes"))
+    {
+        for (const QJsonValue &v : changes.value(QStringLiteral("attributes")).toArray())
+        {
+            attributeLines << attributeLine(v).value_or(QString());
+        }
+    }
+    attributes_->setPlainText(attributeLines.join(QLatin1Char('\n')));
 
     traits_->setText(joinList(changes.value(QStringLiteral("traits"))));
     removeTraits_->setText(joinList(changes.value(QStringLiteral("removeTraits"))));
@@ -1773,6 +1973,18 @@ QJsonObject AdjustmentEditor::readForm(QString *name) const
     if (!dcs.isEmpty() && shows(QStringLiteral("abilityDcs")))
     {
         changes.insert(QStringLiteral("abilityDcs"), dcs);
+    }
+    QJsonArray attributes;
+    for (const QString &line : nonEmptyLines(attributes_->toPlainText()))
+    {
+        if (const std::optional<QJsonObject> o = attributeFromLine(line))
+        {
+            attributes.append(*o);
+        }
+    }
+    if (!attributes.isEmpty() && shows(QStringLiteral("attributes")))
+    {
+        changes.insert(QStringLiteral("attributes"), attributes);
     }
 
     list("traits", traits_->text());
@@ -1993,6 +2205,23 @@ QList<HomebrewEditor::FieldProblem> AdjustmentEditor::checkForm() const
             }
         }
     }
+    if (attributes_->isEnabled())
+    {
+        QStringList bad;
+        for (const QString &line : nonEmptyLines(attributes_->toPlainText()))
+        {
+            if (!attributeFromLine(line))
+            {
+                bad << line;
+            }
+        }
+        if (!bad.isEmpty())
+        {
+            problems.push_back({attributes_, tr("These lines need an attribute and a change, like \"constitution "
+                                                "+1\", \"intelligence = -4\" or \"intelligence -2 (min -4)\": %1")
+                                                 .arg(bad.join(QStringLiteral("; ")))});
+        }
+    }
     if (abilityDcs_->isEnabled())
     {
         QStringList bad;
@@ -2136,6 +2365,28 @@ QList<HomebrewEditor::FieldProblem> AdjustmentEditor::checkForm() const
                                         tr("\"%1\" (in \"%2\") names no choice of this one; it would never "
                                            "be made.")
                                             .arg(when, line.trimmed()),
+                                        false});
+                }
+            }
+        }
+    }
+    if (replaceOrAdd_->isEnabled())
+    {
+        for (const QString &when : replaceOrAdd_->whens())
+        {
+            for (QString part : when.split(QLatin1Char('&'), Qt::SkipEmptyParts))
+            {
+                if (part.startsWith(QLatin1Char('!')))
+                {
+                    part = part.mid(1);
+                }
+                const QString key = part.section(QLatin1Char(':'), 0, 0);
+                if (!key.isEmpty() && !choiceKeys.contains(key))
+                {
+                    problems.push_back({replaceOrAdd_,
+                                        tr("\"%1\" (in Replace traits) names no choice of this one; it would "
+                                           "never be made.")
+                                            .arg(when),
                                         false});
                 }
             }

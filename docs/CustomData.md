@@ -270,7 +270,7 @@ use their **Only when** field for the same thing.
 | `prefixInText` | `false`: the prefix shows in the title but not where abilities name the creature (as Elite and Weak do). Default `true`. |
 | `rules` | What it does, in a line or two; shown in the status bar. |
 | `optional` | What the GM does by hand; a grey note under it in the form. |
-| `appliesTo` | `{"min": 3, "max": 20}`: the creature levels it works at (the level so far, before this one's change). `"traits": ["elemental", "dragon"]`: only creatures with one of these traits (the creature type counts, and so do traits given by adjustments applied before it). Outside them it changes nothing and the form says so. |
+| `appliesTo` | `{"min": 3, "max": 20}`: the creature levels it works at (the level so far, before this one's change). `"traits": ["elemental", "dragon"]`: only creatures with one of these traits (the creature type counts, and so do traits given by adjustments applied before it). A trait starting with `!` leaves those creatures out: `["!elemental", "!construct"]` is any creature but elementals and constructs. Outside them it changes nothing and the form says so. |
 | `order` | Its place in the menu among the others (built-in ones use numbers up to about 150; homebrew without it goes after them). |
 | `dialog` | `"options"` when it has `choices` (the options dialog opens when it's applied). The editor sets it for you. |
 | `changes` | What it changes; see [Changes](#changes). |
@@ -329,7 +329,7 @@ Speed (land too).
 | `hp` | Steps: the HP change. HP never goes below 1. |
 | `traits` | Traits added if missing: `["stonekin"]`. |
 | `removeTraits` | Traits taken away. |
-| `replaceOrAdd` | `{"human": "stonekin"}`: a trait (or the creature type) that becomes another; if the creature doesn't have it, the other is added. `{"any ancestry": "stonekin"}` replaces every ancestry trait it has (see below). |
+| `replaceOrAdd` | `{"human": "stonekin"}`: a trait (or the creature type) that becomes another; if the creature doesn't have it, the other is added. `{"any ancestry": "stonekin"}` replaces every ancestry trait it has (see below). Only when a choice is made: `{"any ancestry": {"to": "mutant", "when": "mutant"}}` (in the form: the row's "only when" box). |
 | `replaceTraits` | `{"animal": "beast"}`: like `replaceOrAdd`, but only replaces. |
 | `removeLiving` | `true`: it loses the traits of a living creature (humanoid and the ancestry traits, but not skeleton). |
 | `livingType` | With `removeLiving`, the creature type it becomes when its type was one of those (`"undead"`). |
@@ -352,6 +352,7 @@ Speed (land too).
 | `resistances`, `weaknesses` | Typed: added, or raised to this amount. A resistance and weakness to the same type cancel out. |
 | `hpAbilities` | After its HP: `["void healing"]`, or typed for an amount (`{"type": "fast healing", "steps": [{"change": 5}]}`). |
 | `saveNote` | Added to the saves' note: `"+1 status to all saves vs. magic"`. |
+| `attributes` | The form's Attributes lines: `[{"attribute": "constitution", "change": 1}, {"attribute": "intelligence", "set": -4}, {"attribute": "intelligence", "change": -2, "min": -4}]`. `set` sets it; `change` changes it, and `min` / `max` stop the change there (an attribute already past them stays as it is: Intelligence -5 with "-2 (min -4)" stays -5). In the form: `constitution +1`, `intelligence = -4`, `intelligence -2 (min -4)`, one per line (str, dex, con, int, wis, cha work too). |
 | `attributeMin` | `{"intelligence": -3}`: attributes raised to at least this. |
 | `attributeSet` | `{"strength": -5}`: attributes set to this. |
 | `items` | Items added if missing: `["clan dagger"]`. |

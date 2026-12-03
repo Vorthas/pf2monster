@@ -220,8 +220,9 @@ namespace monster
         // changes nothing (Weak: level 1 and up).
         std::optional<int> minLevel, maxLevel;
         // Only for creatures with one of these traits, its creature type
-        // included ("elemental", "dragon"; "appliesTo": {"traits": [...]});
-        // others it changes nothing for. Empty: any creature.
+        // included ("elemental", "dragon"; "appliesTo": {"traits": [...]}),
+        // and none of those starting with "!" ("!construct"); others it
+        // changes nothing for. Empty: any creature.
         QStringList onlyTraits;
         std::vector<Step> level; // the level change; first match wins
         int bonus = 0;  // AC, attacks, DCs, saves, Perception, skills
@@ -272,8 +273,14 @@ namespace monster
         // A trait replaced by another, or the other added if it's missing
         // (an ancestry's: any ancestry -> dwarf, on any NPC); the creature
         // type too (humanoid -> plant). kAnyAncestry replaces all its
-        // ancestry traits.
-        std::vector<std::pair<QString, QString>> replaceOrAdd;
+        // ancestry traits. {"any ancestry": "dwarf"}, or with a condition
+        // {"any ancestry": {"to": "mutant", "when": "mutant"}}: only when
+        // that choice is made (see Ability::when).
+        struct ReplaceOrAdd
+        {
+            QString from, to, when;
+        };
+        std::vector<ReplaceOrAdd> replaceOrAdd;
         // Languages added even to a creature with none (ancestries).
         bool languagesAlways = false;
         // The land Speed: set to `landSet`, raised by `landAdd`, lowered to
@@ -387,6 +394,19 @@ namespace monster
         // Batch 3's keys.
         // Attributes set to these (Ghost: Strength -5, Constitution +0).
         std::vector<std::pair<QString, int>> attributeSet;
+        // The editor's Attributes lines ("attributes": [{"attribute":
+        // "intelligence", "change": -2, "min": -4}, ...]): set to `set`, or
+        // changed by `change` (when it has a number), with `min` / `max`
+        // stopping a change there; one already past them stays as it is
+        // (Intelligence -5, "-2 (min -4)": still -5).
+        struct AttributeChange
+        {
+            QString attribute; // "intelligence"
+            std::optional<int> set;
+            int change = 0;
+            std::optional<int> min, max;
+        };
+        std::vector<AttributeChange> attributeChanges;
         // Its land Speed becomes a fly Speed (Ghost: "fly 25 feet").
         bool landToFly = false;
         // Its best melee Strike made into another (Ghost's ghostly hand):
