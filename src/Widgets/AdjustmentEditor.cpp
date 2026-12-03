@@ -441,7 +441,8 @@ namespace
                                         "spellBonus", "traits",      "removeTraits",   "replaceOrAdd", "rarity",
                                         "senses",    "languages",    "languagesAlways", "languageExtras", "removeLanguages", "removeImmunities", "landSpeed", "speeds",
                                         "size",      "immunities",   "resistances",    "weaknesses",   "hpAbilities",
-                                        "saveNote",  "items",        "skillBenchmarks", "lores", "abilityDcs"};
+                                        "saveNote",  "items",        "skillBenchmarks", "lores", "abilityDcs",
+                                        "strikeTraits", "strikeDamageAdd", "splitAreaDamage"};
         return keys;
     }
 
@@ -843,8 +844,19 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
     levelsLayout->addWidget(new QLabel(tr("to level")));
     levelsLayout->addWidget(maxLevel_);
     levelsLayout->addStretch();
-    addRow(form, tr("For creatures"), levels, QStringLiteral("appliesTo"), false,
-           tr("Outside these levels it changes nothing (and the form says so)"));
+    onlyTraits_ = new QLineEdit;
+    onlyTraits_->setPlaceholderText(tr("any; e.g. elemental, dragon"));
+    auto *appliesTo = new QWidget;
+    auto *appliesLayout = new QVBoxLayout(appliesTo);
+    appliesLayout->setContentsMargins(0, 0, 0, 0);
+    appliesLayout->addWidget(levels);
+    auto *traitsRow = new QHBoxLayout;
+    traitsRow->addWidget(new QLabel(tr("with one of the traits")));
+    traitsRow->addWidget(onlyTraits_, 1);
+    appliesLayout->addLayout(traitsRow);
+    addRow(form, tr("For creatures"), appliesTo, QStringLiteral("appliesTo"), false,
+           tr("Outside these levels, or for a creature without one of these traits (its creature type "
+              "counts), it changes nothing (and the form says so)"));
     id_ = new QLabel;
     id_->setEnabled(false);
     form->addRow(tr("Id"), id_);
@@ -984,6 +996,12 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
 
     // Abilities.
     form->addRow(heading(tr("Abilities")));
+    splitAreaDamage_ = new QLineEdit;
+    splitAreaDamage_->setPlaceholderText(tr("void"));
+    addRow(form, tr("Half area damage"), splitAreaDamage_, QStringLiteral("splitAreaDamage"), true,
+           tr("The damage in its aura and area abilities (the aura trait, or an emanation, cone, line, burst, "
+              "cylinder or wall in the text) becomes half this type, the greater half keeping its own: "
+              "9d6 electricity damage -> 5d6 electricity and 4d6 void damage. One die, or a flat 1, stays."));
     abilities_ = new ObjectListEditor(tr("ability"), [](const QJsonObject &o) {
         const QString name = o.value(QStringLiteral("name")).toString();
         return name.isEmpty() ? QObject::tr("(no name)") : name;
@@ -1028,6 +1046,33 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
 
     // Strikes.
     form->addRow(heading(tr("Strikes")));
+    // What all its Strikes (and the melee ones) gain: an "all" edit and a
+    // "melee" edit in one row.
+    auto allAndMelee = [](QLineEdit *all, QLineEdit *melee) {
+        auto *row = new QWidget;
+        auto *layout = new QHBoxLayout(row);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->addWidget(new QLabel(tr("all")));
+        layout->addWidget(all, 1);
+        layout->addWidget(new QLabel(tr("melee only")));
+        layout->addWidget(melee, 1);
+        return row;
+    };
+    strikeTraitsAll_ = new QLineEdit;
+    strikeTraitsAll_->setPlaceholderText(tr("void, unholy"));
+    strikeTraitsMelee_ = new QLineEdit;
+    strikeTraitsMelee_->setPlaceholderText(tr("finesse"));
+    addRow(form, tr("Strike traits"), allAndMelee(strikeTraitsAll_, strikeTraitsMelee_),
+           QStringLiteral("strikeTraits"), true,
+           tr("Traits its Strikes gain (the ones below too), unless they have them"));
+    strikeDamageAll_ = new QLineEdit;
+    strikeDamageAll_->setPlaceholderText(tr("plus {steps|1d6|10=2d6|16=3d6} void"));
+    strikeDamageMelee_ = new QLineEdit;
+    strikeDamageMelee_->setPlaceholderText(tr("plus 1d6 cold"));
+    addRow(form, tr("Extra damage"), allAndMelee(strikeDamageAll_, strikeDamageMelee_),
+           QStringLiteral("strikeDamageAdd"), true,
+           tr("Added after its Strikes' damage (the ones below too). It can use what an ability's text can, "
+              "at its new level: {steps|1d6|10=2d6|16=3d6} is 1d6, 2d6 from level 10, 3d6 from level 16"));
     strikes_ = new ObjectListEditor(tr("Strike"), [](const QJsonObject &o) {
         const QString name = o.value(QStringLiteral("name")).toString();
         return name.isEmpty() ? QObject::tr("(no name)") : name;
@@ -1241,7 +1286,10 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
                        static_cast<QWidget *>(resistances_), static_cast<QWidget *>(weaknesses_),
                        static_cast<QWidget *>(hpAbilities_), static_cast<QWidget *>(saveNote_),
                        static_cast<QWidget *>(items_), static_cast<QWidget *>(skills_),
-                       static_cast<QWidget *>(lores_)})
+                       static_cast<QWidget *>(lores_), static_cast<QWidget *>(onlyTraits_),
+                       static_cast<QWidget *>(strikeTraitsAll_), static_cast<QWidget *>(strikeTraitsMelee_),
+                       static_cast<QWidget *>(strikeDamageAll_), static_cast<QWidget *>(strikeDamageMelee_),
+                       static_cast<QWidget *>(splitAreaDamage_)})
     {
         watch(w);
     }
@@ -1290,6 +1338,20 @@ bool AdjustmentEditor::formShows(const QString &key, const QJsonValue &value, bo
         if (key == QLatin1String("dialog"))
         {
             return value.toString() == QLatin1String("options");
+        }
+        if (key == QLatin1String("appliesTo"))
+        {
+            const QJsonObject o = value.toObject();
+            for (auto it = o.begin(); it != o.end(); ++it)
+            {
+                if (it.key() != QLatin1String("min") && it.key() != QLatin1String("max") &&
+                    it.key() != QLatin1String("traits"))
+                {
+                    return false;
+                }
+            }
+            const QJsonValue traits = o.value(QStringLiteral("traits"));
+            return traits.isUndefined() || traits.isString() || traits.isArray();
         }
         if (key == QLatin1String("strikes"))
         {
@@ -1357,6 +1419,20 @@ bool AdjustmentEditor::formShows(const QString &key, const QJsonValue &value, bo
         for (const QJsonValue &v : value.toArray())
         {
             if (v.toString() != QLatin1String("perception") && v.toString() != QLatin1String("dcs"))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+    if (key == QLatin1String("strikeTraits") || key == QLatin1String("strikeDamageAdd"))
+    {
+        // Only "all" and "melee" (strikeDamageAdd's damage types: Advanced).
+        const QJsonObject o = value.toObject();
+        for (auto it = o.begin(); it != o.end(); ++it)
+        {
+            if ((it.key() != QLatin1String("all") && it.key() != QLatin1String("melee")) ||
+                (key == QLatin1String("strikeTraits") ? !it.value().isArray() : !it.value().isString()))
             {
                 return false;
             }
@@ -1509,6 +1585,8 @@ void AdjustmentEditor::fillForm(const QString &name, const QJsonObject &entry)
     const QJsonObject applies = entry.value(QStringLiteral("appliesTo")).toObject();
     minLevel_->setValue(applies.contains(QStringLiteral("min")) ? applies.value(QStringLiteral("min")).toInt() : -2);
     maxLevel_->setValue(applies.contains(QStringLiteral("max")) ? applies.value(QStringLiteral("max")).toInt() : -2);
+    const QJsonValue onlyTraits = applies.value(QStringLiteral("traits"));
+    onlyTraits_->setText(onlyTraits.isString() ? onlyTraits.toString() : joinList(onlyTraits));
     source_->setText(entry.value(QStringLiteral("source")).toString());
     id_->setText(savedId_.isEmpty() ? tr("made from the name when saved") : savedId_);
 
@@ -1559,6 +1637,15 @@ void AdjustmentEditor::fillForm(const QString &name, const QJsonObject &entry)
     weaknesses_->setPlainText(showsHere("weaknesses") ? linesOf(changes.value(QStringLiteral("weaknesses"))) : QString());
     hpAbilities_->setPlainText(showsHere("hpAbilities") ? linesOf(changes.value(QStringLiteral("hpAbilities"))) : QString());
     saveNote_->setText(changes.value(QStringLiteral("saveNote")).toString());
+    const QJsonObject strikeTraits =
+        showsHere("strikeTraits") ? changes.value(QStringLiteral("strikeTraits")).toObject() : QJsonObject();
+    strikeTraitsAll_->setText(joinList(strikeTraits.value(QStringLiteral("all"))));
+    strikeTraitsMelee_->setText(joinList(strikeTraits.value(QStringLiteral("melee"))));
+    const QJsonObject damageAdd =
+        showsHere("strikeDamageAdd") ? changes.value(QStringLiteral("strikeDamageAdd")).toObject() : QJsonObject();
+    strikeDamageAll_->setText(damageAdd.value(QStringLiteral("all")).toString());
+    strikeDamageMelee_->setText(damageAdd.value(QStringLiteral("melee")).toString());
+    splitAreaDamage_->setText(changes.value(QStringLiteral("splitAreaDamage")).toString());
 
     items_->setText(joinList(changes.value(QStringLiteral("items"))));
     QStringList skillLines;
@@ -1626,6 +1713,10 @@ QJsonObject AdjustmentEditor::readForm(QString *name) const
     if (maxLevel_->value() > maxLevel_->minimum())
     {
         applies.insert(QStringLiteral("max"), maxLevel_->value());
+    }
+    if (const QJsonArray traits = commaList(onlyTraits_->text()); !traits.isEmpty())
+    {
+        applies.insert(QStringLiteral("traits"), traits);
     }
     if (!applies.isEmpty())
     {
@@ -1751,6 +1842,33 @@ QJsonObject AdjustmentEditor::readForm(QString *name) const
     if (!saveNote_->text().trimmed().isEmpty() && shows(QStringLiteral("saveNote")))
     {
         changes.insert(QStringLiteral("saveNote"), saveNote_->text().trimmed());
+    }
+    // "all" / "melee" objects, left out when both are empty.
+    auto allAndMelee = [&](const char *key, const QJsonValue &all, const QJsonValue &melee, bool isEmpty) {
+        if (isEmpty || !shows(QLatin1String(key)))
+        {
+            return;
+        }
+        QJsonObject o;
+        if (!(all.isArray() ? all.toArray().isEmpty() : all.toString().isEmpty()))
+        {
+            o.insert(QStringLiteral("all"), all);
+        }
+        if (!(melee.isArray() ? melee.toArray().isEmpty() : melee.toString().isEmpty()))
+        {
+            o.insert(QStringLiteral("melee"), melee);
+        }
+        changes.insert(QLatin1String(key), o);
+    };
+    const QJsonArray traitsAll = commaList(strikeTraitsAll_->text());
+    const QJsonArray traitsMelee = commaList(strikeTraitsMelee_->text());
+    allAndMelee("strikeTraits", traitsAll, traitsMelee, traitsAll.isEmpty() && traitsMelee.isEmpty());
+    const QString damageAll = strikeDamageAll_->text().trimmed();
+    const QString damageMelee = strikeDamageMelee_->text().trimmed();
+    allAndMelee("strikeDamageAdd", damageAll, damageMelee, damageAll.isEmpty() && damageMelee.isEmpty());
+    if (!splitAreaDamage_->text().trimmed().isEmpty() && shows(QStringLiteral("splitAreaDamage")))
+    {
+        changes.insert(QStringLiteral("splitAreaDamage"), splitAreaDamage_->text().trimmed());
     }
 
     list("items", items_->text());

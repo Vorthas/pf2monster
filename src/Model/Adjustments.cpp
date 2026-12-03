@@ -325,6 +325,7 @@ namespace monster
                                                           o.value(QStringLiteral("damageType")).toString(),
                                                           o.value(QStringLiteral("attack")).toInt()};
             }
+            m.splitAreaDamage = changes.value(QStringLiteral("splitAreaDamage")).toString().trimmed().toLower();
             for (const QJsonValue &v : changes.value(QStringLiteral("editAbilities")).toArray())
             {
                 const QJsonObject o = v.toObject();
@@ -367,6 +368,14 @@ namespace monster
             if (applies.contains(QStringLiteral("max")))
             {
                 m.maxLevel = applies.value(QStringLiteral("max")).toInt();
+            }
+            const QJsonValue only = applies.value(QStringLiteral("traits"));
+            for (const QString &trait : only.isString() ? QStringList{only.toString()} : readStrings(only))
+            {
+                if (!trait.trimmed().isEmpty())
+                {
+                    m.onlyTraits << trait.trimmed();
+                }
             }
             m.group = groupPath(root.value(QStringLiteral("group")).toString());
             m.optional = root.value(QStringLiteral("optional")).toString();
@@ -474,7 +483,7 @@ namespace monster
                                      "license", "changes", "abilities", "strikes", "choices", "note"};
         const QSet<QString> kChangeKeys{
             "abilityDcs", "attributeMin", "attributeSet", "bonus", "bonusSkip", "convertStrike", "derivedSpeeds",
-            "domainSpells", "editAbilities", "grow", "hp", "hpAbilities", "immunities", "innateSpells",
+            "domainSpells", "editAbilities", "splitAreaDamage", "grow", "hp", "hpAbilities", "immunities", "innateSpells",
             "items", "landSpeed", "landToFly", "languageExtras", "languages", "languagesAlways", "level", "livingType",
             "lores", "newSkills", "rarity", "reach", "recallKnowledge", "removeImmunities", "removeLanguages", "removeLiving",
             "removeTraits", "renameStrikes", "replaceOrAdd", "replaceTraits", "resistances", "saveNote", "senses",
@@ -491,6 +500,7 @@ namespace monster
         const QSet<QString> kItemKeys{"key", "label", "tip", "on", "minLevel", "changes"};
         const QSet<QString> kAbilityDcsKeys{"change", "match", "when"};
         const QSet<QString> kRemoveImmunityKeys{"type", "when"};
+        const QSet<QString> kAppliesToKeys{"min", "max", "traits"};
 
         // The keys inside a "changes" object's lists that can be checked
         // too: "abilityDcs" entries.
@@ -559,6 +569,8 @@ namespace monster
                 usable = false;
             }
             checkKeys(path, text, root, kTopKeys);
+            checkKeys(path, text, root.value(QStringLiteral("appliesTo")).toObject(), kAppliesToKeys,
+                      QStringLiteral("in \"appliesTo\""));
             checkKeys(path, text, root.value(QStringLiteral("changes")).toObject(), kChangeKeys,
                       QStringLiteral("in \"changes\""));
             checkChangeLists(path, text, root.value(QStringLiteral("changes")).toObject());
@@ -1849,8 +1861,10 @@ namespace monster
             {
                 return false;
             }
+            // Anywhere among its riders: "plus 1d6 void", "plus 1d6 fire and
+            // 1d6 void", "plus 1d6 fire, 1d6 void, and Grab".
             const QRegularExpression existing(
-                QStringLiteral(R"(\bplus (\d+)d%1 %2\b)").arg(want.captured(2), QRegularExpression::escape(want.captured(3))),
+                QStringLiteral(R"(\bplus\b.*?\b(\d+)d%1 %2\b)").arg(want.captured(2), QRegularExpression::escape(want.captured(3))),
                 QRegularExpression::CaseInsensitiveOption);
             const QRegularExpressionMatch found = existing.match(damage);
             if (!found.hasMatch())
@@ -1862,10 +1876,83 @@ namespace monster
             return true;
         }
 
-        // A rider ("plus serpentfolk venom") onto a Strike's damage, joined
-        // to one it has as Paizo writes them: "plus Grab and serpentfolk
-        // venom", "plus 1d6 fire, Grab, and serpentfolk venom". Nothing if
-        // it has it already.
+        // A Strike's riders (the text after its first "plus"), split where
+        // Paizo joins them: "A, B, and C", "A and B", and "A plus B" as
+        // this app once wrote them; commas inside parentheses stay.
+        QStringList splitRiders(const QString &text)
+        {
+            QStringList items;
+            QString current;
+            int depth = 0;
+            auto flush = [&] {
+                QString item = current.trimmed();
+                if (item.startsWith(QLatin1String("and "), Qt::CaseInsensitive))
+                {
+                    item = item.mid(4).trimmed();
+                }
+                if (!item.isEmpty())
+                {
+                    items << item;
+                }
+                current.clear();
+            };
+            for (qsizetype i = 0; i < text.size(); ++i)
+            {
+                const QChar c = text.at(i);
+                if (c == QLatin1Char('('))
+                {
+                    ++depth;
+                }
+                else if (c == QLatin1Char(')') && depth > 0)
+                {
+                    --depth;
+                }
+                if (depth == 0)
+                {
+                    if (c == QLatin1Char(','))
+                    {
+                        flush();
+                        continue;
+                    }
+                    bool split = false;
+                    for (const QLatin1String word : {QLatin1String(" and "), QLatin1String(" plus ")})
+                    {
+                        if (QStringView(text).mid(i, word.size()).compare(word, Qt::CaseInsensitive) == 0)
+                        {
+                            flush();
+                            i += word.size() - 1; // with the loop's ++i: just after the word
+                            split = true;
+                            break;
+                        }
+                    }
+                    if (split)
+                    {
+                        continue;
+                    }
+                }
+                current += c;
+            }
+            flush();
+            return items;
+        }
+
+        // Riders joined as Paizo writes them: "A", "A and B", "A, B, and C".
+        QString joinRiders(const QStringList &items)
+        {
+            if (items.size() <= 2)
+            {
+                return items.join(QStringLiteral(" and "));
+            }
+            return items.mid(0, items.size() - 1).join(QStringLiteral(", ")) + QStringLiteral(", and ") + items.back();
+        }
+
+        // A rider ("plus 1d6 void", "plus serpentfolk venom") onto a
+        // Strike's damage, joined to the ones it has as Paizo writes them,
+        // extra damage before the rest: "plus 1d6 void and Grab", "plus 1d6
+        // fire, Grab, and serpentfolk venom". Dice it has of the same size
+        // and type are added to instead (addToRider); nothing if it has the
+        // rider already. Riders written as sentences (with a full stop)
+        // aren't taken apart: the new one goes at the end.
         void joinRider(QString &damage, const QString &rider)
         {
             const QString text = rider.trimmed();
@@ -1881,23 +1968,27 @@ namespace monster
             }
             static const QRegularExpression hasPlus(QStringLiteral(R"(\bplus\s)"), QRegularExpression::CaseInsensitiveOption);
             const QRegularExpressionMatch found = hasPlus.match(damage);
-            QString out = damage.trimmed();
+            const QString out = damage.trimmed();
             if (!plus || !found.hasMatch())
             {
                 damage = out + QLatin1Char(' ') + text;
                 return;
             }
-            // "plus A and B" -> "plus A, B, and C".
-            const qsizetype lastAnd = out.lastIndexOf(QLatin1String(" and "), -1, Qt::CaseInsensitive);
-            if (lastAnd > found.capturedStart())
-            {
-                out.replace(lastAnd, 5, QStringLiteral(", "));
-                damage = out + QStringLiteral(", and ") + what;
-            }
-            else
+            const QString riders = out.mid(found.capturedEnd());
+            if (riders.contains(QLatin1Char('.')) || what.contains(QLatin1Char('.')))
             {
                 damage = out + QStringLiteral(" and ") + what;
+                return;
             }
+            // Extra damage ("1d6 void", "2 persistent fire") first, in the
+            // order they came; then the others (Grab, venom).
+            static const QRegularExpression isDamage(QStringLiteral(R"(^\d+(?:d\d+)?\b)"));
+            QStringList damageItems, otherItems;
+            for (const QString &item : splitRiders(riders) + splitRiders(what))
+            {
+                (isDamage.match(item).hasMatch() ? damageItems : otherItems) << item;
+            }
+            damage = out.left(found.capturedEnd()) + joinRiders(damageItems + otherItems);
         }
 
         // "telepathy 100 feet" after the languages' semicolon ("Aklo,
@@ -2045,6 +2136,76 @@ namespace monster
         {
             static const QRegularExpression type(QStringLiteral(R"(\d+d\d+(?:\s*[+-]\s*\d+(?!\s*d\d))?\s+([A-Za-z]+))"));
             return type.match(damage).captured(1).toLower();
+        }
+
+        // Its aura and area abilities' damage half `into` (see
+        // Modifier::splitAreaDamage).
+        void splitAreaDamage(Monster &m, const QString &into)
+        {
+            // Every damage type but void and vitality (and `into` itself).
+            static const QStringList types{"acid",   "bleed",    "bludgeoning", "cold",     "electricity",
+                                           "fire",   "force",    "mental",      "piercing", "poison",
+                                           "slashing", "sonic",  "spirit"};
+            static const QRegularExpression area(
+                QStringLiteral(R"(\b\d+-(?:foot|feet)[- ](?:emanation|cone|line|burst|cylinder|wall)\b)"),
+                QRegularExpression::CaseInsensitiveOption);
+            // "9d6 electricity damage", "2d6+4 persistent fire damage",
+            // "7 fire damage".
+            static const QRegularExpression amount(
+                QStringLiteral(R"(\b(\d+)(?:d(\d+)(?:\s*([+-])\s*(\d+))?)?(\s+persistent)?\s+([a-z]+)\s+damage\b)"),
+                QRegularExpression::CaseInsensitiveOption);
+            for (Special &s : m.specials)
+            {
+                const QStringList traits = splitList(s.traits).first;
+                const bool aura = std::any_of(traits.begin(), traits.end(), [](const QString &t) {
+                    return t.compare(QLatin1String("aura"), Qt::CaseInsensitive) == 0;
+                });
+                if (s.placeholder || !(aura || area.match(s.description).hasMatch()))
+                {
+                    continue;
+                }
+                QString out;
+                qsizetype at = 0;
+                for (auto it = amount.globalMatch(s.description); it.hasNext();)
+                {
+                    const QRegularExpressionMatch match = it.next();
+                    const QString type = match.captured(6).toLower();
+                    const int count = match.captured(1).toInt();
+                    const bool dice = !match.captured(2).isEmpty();
+                    // One die, or a flat 1: the void half would be nothing.
+                    if (!types.contains(type) || type == into || count < 2)
+                    {
+                        continue;
+                    }
+                    // The greater half keeps its type: 9 -> 5 and 4.
+                    auto part = [&](bool greater) {
+                        const int n = greater ? (count + 1) / 2 : count / 2;
+                        QString text = QString::number(n);
+                        if (dice)
+                        {
+                            text += QLatin1Char('d') + match.captured(2);
+                            if (!match.captured(4).isEmpty())
+                            {
+                                const int modifier = match.captured(4).toInt();
+                                const int half = greater ? (modifier + 1) / 2 : modifier / 2;
+                                if (half > 0)
+                                {
+                                    text += match.captured(3) + QString::number(half);
+                                }
+                            }
+                        }
+                        return text + match.captured(5); // " persistent"
+                    };
+                    out += QStringView(s.description).mid(at, match.capturedStart() - at);
+                    out += part(true) + QLatin1Char(' ') + match.captured(6) + QStringLiteral(" and ") + part(false) +
+                           QLatin1Char(' ') + into + QStringLiteral(" damage");
+                    at = match.capturedEnd();
+                }
+                if (at > 0)
+                {
+                    s.description = out + QStringView(s.description).mid(at);
+                }
+            }
         }
 
         // Its abilities that `edit` matches, changed (see
@@ -2727,10 +2888,36 @@ namespace monster
             return options;
         }
 
-        bool appliesAt(const Modifier &mod, int level)
+        // Whether it has one of the traits, its creature type included
+        // (whole names, any case).
+        bool hasAnyTrait(const Monster &m, const QStringList &traits)
+        {
+            const QStringList own = splitList(m.traits).first;
+            return std::any_of(traits.begin(), traits.end(), [&](const QString &trait) {
+                return m.type.trimmed().compare(trait, Qt::CaseInsensitive) == 0 ||
+                       std::any_of(own.begin(), own.end(), [&](const QString &o) {
+                           return o.compare(trait, Qt::CaseInsensitive) == 0;
+                       });
+            });
+        }
+
+        // `m`: the creature as the ones before it left it.
+        bool appliesAt(const Modifier &mod, int level, const Monster &m)
         {
             return (!mod.minLevel || level >= *mod.minLevel) &&
-                   (!mod.maxLevel || level <= *mod.maxLevel);
+                   (!mod.maxLevel || level <= *mod.maxLevel) &&
+                   (mod.onlyTraits.isEmpty() || hasAnyTrait(m, mod.onlyTraits));
+        }
+
+        // Whether any of the applied ones is only for some creatures (then
+        // knowing which are in effect means applying them).
+        bool anyTraitLimited(const Monster &monster)
+        {
+            const QStringList ids = appliedModifiers(monster);
+            return std::any_of(ids.begin(), ids.end(), [](const QString &id) {
+                const Modifier *mod = findModifier(id);
+                return mod && !mod->onlyTraits.isEmpty();
+            });
         }
 
         // `name`: the base monster's, without the prefixes.
@@ -3074,39 +3261,6 @@ namespace monster
                     }
                 }
             }
-            for (Strike &strike : m.strikes)
-            {
-                QStringList gained = mod.strikeTraitsAll;
-                if (isMelee(strike))
-                {
-                    gained += mod.strikeTraitsMelee;
-                }
-                for (const QString &trait : gained)
-                {
-                    if (findItem(splitList(strike.traits).first, trait) < 0)
-                    {
-                        addMissing(strike.traits, trait);
-                    }
-                }
-                for (const QString &plus : {mod.strikeDamageAll, isMelee(strike) ? mod.strikeDamageMelee : QString()})
-                {
-                    if (!plus.isEmpty())
-                    {
-                        const QString text = expandOptions(choicesOf, options, plus, level);
-                        if (!addToRider(strike.damage, text) && !strike.damage.contains(text, Qt::CaseInsensitive))
-                        {
-                            strike.damage = strike.damage.trimmed() + QLatin1Char(' ') + text;
-                        }
-                    }
-                }
-                for (const auto &[type, plus] : mod.strikeDamageByType)
-                {
-                    if (damageTypeOf(strike.damage) == type.trimmed().toLower())
-                    {
-                        joinRider(strike.damage, expandOptions(choicesOf, options, plus, level));
-                    }
-                }
-            }
             for (const Modifier::Rename &r : mod.renameStrikes)
             {
                 for (Strike &strike : m.strikes)
@@ -3328,9 +3482,47 @@ namespace monster
             // Its other abilities' DCs (already raised by this one).
             context.abilityDc = highestAbilityDc(m).value_or(
                 hint(Table::SpellDc, level, QStringLiteral("high")).value.value_or(0));
+            // Its Strikes, its own new ones included, gain traits and damage.
+            for (Strike &strike : m.strikes)
+            {
+                QStringList gained = mod.strikeTraitsAll;
+                if (isMelee(strike))
+                {
+                    gained += mod.strikeTraitsMelee;
+                }
+                for (const QString &trait : gained)
+                {
+                    if (findItem(splitList(strike.traits).first, trait) < 0)
+                    {
+                        addMissing(strike.traits, trait);
+                    }
+                }
+                for (const QString &plus : {mod.strikeDamageAll, isMelee(strike) ? mod.strikeDamageMelee : QString()})
+                {
+                    if (!plus.isEmpty())
+                    {
+                        // {opt:...} in lower case, as before; then the rest
+                        // ({steps|...}, {=...}) at its new level.
+                        const QString text = expandText(expandOptions(choicesOf, options, plus, level), context);
+                        joinRider(strike.damage, text);
+                    }
+                }
+                for (const auto &[type, plus] : mod.strikeDamageByType)
+                {
+                    if (damageTypeOf(strike.damage) == type.trimmed().toLower())
+                    {
+                        joinRider(strike.damage, expandText(expandOptions(choicesOf, options, plus, level), context));
+                    }
+                }
+            }
             for (const Modifier::EditAbility &edit : mod.editAbilities)
             {
                 editAbilities(m, edit, context);
+            }
+            // Before its own abilities are added (they're its own type).
+            if (!mod.splitAreaDamage.isEmpty())
+            {
+                splitAreaDamage(m, mod.splitAreaDamage);
             }
             for (const Modifier::Ability &a : mod.abilities)
             {
@@ -3992,14 +4184,71 @@ namespace monster
         }
     }
 
+    namespace
+    {
+        // The first `count` applied ones worked in, as adjustedUpTo()
+        // describes; `inEffect` (if given) gets whether each changed
+        // anything.
+        Monster applyModifiers(const Monster &monster, int count, int *levelOut, QList<bool> *inEffect)
+        {
+            Monster m = monster;
+            bool filled = false;
+            int level = shownLevel(monster);
+            const QStringList ids = appliedModifiers(monster);
+            for (int i = 0; i < std::min<int>(count, ids.size()); ++i)
+            {
+                const Modifier *mod = findModifier(ids[i]);
+                const bool applies = mod && appliesAt(*mod, level, m);
+                if (inEffect)
+                {
+                    *inEffect << applies;
+                }
+                if (!applies)
+                {
+                    continue;
+                }
+                if (!filled)
+                {
+                    fillHints(m);
+                    filled = true;
+                }
+                apply(m, *mod, modifierOptions(monster, i), level, monster.name);
+            }
+            if (filled)
+            {
+                nameAbilities(m, monster.name);
+                fillNoteBonuses(m);
+                // Shown as the display level; the level the benchmarks are
+                // built for stays, so nothing else follows the new level's
+                // tables.
+                m.showlevel = Value(level);
+            }
+            if (levelOut)
+            {
+                *levelOut = level;
+            }
+            // Places no adjustment filled (no longer made) aren't abilities.
+            std::erase_if(m.specials, [](const Special &s) { return s.placeholder; });
+            return m;
+        }
+    } // namespace
+
     QList<bool> modifiersInEffect(const Monster &monster)
     {
         QList<bool> inEffect;
+        const QStringList ids = appliedModifiers(monster);
+        if (anyTraitLimited(monster))
+        {
+            // Which traits it has depends on the ones before (Lich makes it
+            // undead).
+            applyModifiers(monster, static_cast<int>(ids.size()), nullptr, &inEffect);
+            return inEffect;
+        }
         int level = shownLevel(monster);
-        for (const QString &id : appliedModifiers(monster))
+        for (const QString &id : ids)
         {
             const Modifier *mod = findModifier(id);
-            inEffect << (mod && appliesAt(*mod, level));
+            inEffect << (mod && appliesAt(*mod, level, monster));
             if (inEffect.back())
             {
                 level += stepFor(mod->level, level);
@@ -4010,11 +4259,18 @@ namespace monster
 
     std::optional<int> adjustedLevel(const Monster &monster)
     {
+        if (anyTraitLimited(monster))
+        {
+            QList<bool> inEffect;
+            int level = 0;
+            applyModifiers(monster, static_cast<int>(appliedModifiers(monster).size()), &level, &inEffect);
+            return inEffect.contains(true) ? std::optional<int>(level) : std::nullopt;
+        }
         int level = shownLevel(monster);
         bool changed = false;
         for (const QString &id : appliedModifiers(monster))
         {
-            if (const Modifier *mod = findModifier(id); mod && appliesAt(*mod, level))
+            if (const Modifier *mod = findModifier(id); mod && appliesAt(*mod, level, monster))
             {
                 level += stepFor(mod->level, level);
                 changed = true;
@@ -4025,39 +4281,7 @@ namespace monster
 
     Monster adjustedUpTo(const Monster &monster, int count, int *levelOut)
     {
-        Monster m = monster;
-        bool filled = false;
-        int level = shownLevel(monster);
-        const QStringList ids = appliedModifiers(monster);
-        for (int i = 0; i < std::min<int>(count, ids.size()); ++i)
-        {
-            const Modifier *mod = findModifier(ids[i]);
-            if (!mod || !appliesAt(*mod, level))
-            {
-                continue;
-            }
-            if (!filled)
-            {
-                fillHints(m);
-                filled = true;
-            }
-            apply(m, *mod, modifierOptions(monster, i), level, monster.name);
-        }
-        if (filled)
-        {
-            nameAbilities(m, monster.name);
-            fillNoteBonuses(m);
-            // Shown as the display level; the level the benchmarks are built
-            // for stays, so nothing else follows the new level's tables.
-            m.showlevel = Value(level);
-        }
-        if (levelOut)
-        {
-            *levelOut = level;
-        }
-        // Places no adjustment filled (no longer made) aren't abilities.
-        std::erase_if(m.specials, [](const Special &s) { return s.placeholder; });
-        return m;
+        return applyModifiers(monster, count, levelOut, nullptr);
     }
 
     bool syncGeneratedSpecials(Monster &monster)

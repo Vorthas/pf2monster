@@ -219,6 +219,10 @@ namespace monster
         // The levels it can be applied at (the level so far); outside them it
         // changes nothing (Weak: level 1 and up).
         std::optional<int> minLevel, maxLevel;
+        // Only for creatures with one of these traits, its creature type
+        // included ("elemental", "dragon"; "appliesTo": {"traits": [...]});
+        // others it changes nothing for. Empty: any creature.
+        QStringList onlyTraits;
         std::vector<Step> level; // the level change; first match wins
         int bonus = 0;  // AC, attacks, DCs, saves, Perception, skills
         int strikeDamage = 0;
@@ -326,9 +330,12 @@ namespace monster
         QStringList hpAbilities;
         std::vector<Typed> hpAmounts;
         QString saveNote; // added to the saves' note
-        // Traits its Strikes gain: all of them, melee ones.
+        // Traits its Strikes gain: all of them, melee ones (its own new
+        // Strikes too).
         QStringList strikeTraitsAll, strikeTraitsMelee;
-        // Added to each Strike's damage ("plus 1d6 {opt:energy}").
+        // Added to each Strike's damage ("plus 1d6 {opt:energy}"), its own
+        // new Strikes' too. The text can hold what an ability's can, worked
+        // out at its new level: "plus {steps|1d6|10=2d6|16=3d6} void".
         QString strikeDamageAll, strikeDamageMelee;
         // Added to the Strikes whose damage is of that type ("piercing" ->
         // "plus serpentfolk venom"); joined to a rider it has already
@@ -400,6 +407,13 @@ namespace monster
             QString match, rename, addDamage, append, traits;
         };
         std::vector<EditAbility> editAbilities;
+        // The damage in its aura and area abilities (the aura trait, or
+        // "10-foot emanation", cone, line, burst, cylinder, wall in the
+        // text) half this type (Necromental: "void"): the greater half
+        // keeps its type, "9d6 electricity damage" -> "5d6 electricity and
+        // 4d6 void damage"; "7 fire damage" -> "4 fire and 3 void damage".
+        // Every type but void and vitality; one die, or a flat 1, stays.
+        QString splitAreaDamage;
         // Domain spells for the domains chosen in `choices` (keys of
         // "itemsFrom": "domains" choices): each domain's spell, and its
         // advanced spell from `advancedLevel`, in a focus spell list

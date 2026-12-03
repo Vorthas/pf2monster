@@ -146,6 +146,7 @@ private:
     QPlainTextEdit *optional_ = nullptr;
     QSpinBox *minLevel_ = nullptr;
     QSpinBox *maxLevel_ = nullptr;
+    QLineEdit *onlyTraits_ = nullptr;
     QLabel *id_ = nullptr;
     QLineEdit *source_ = nullptr;
     // Numbers.
@@ -185,7 +186,12 @@ private:
     QPlainTextEdit *skills_ = nullptr;
     QPlainTextEdit *lores_ = nullptr;
     // Abilities, Strikes, choices.
+    QLineEdit *splitAreaDamage_ = nullptr;
     ObjectListEditor *abilities_ = nullptr;
+    QLineEdit *strikeTraitsAll_ = nullptr;
+    QLineEdit *strikeTraitsMelee_ = nullptr;
+    QLineEdit *strikeDamageAll_ = nullptr;
+    QLineEdit *strikeDamageMelee_ = nullptr;
     ObjectListEditor *strikes_ = nullptr;
     ObjectListEditor *choices_ = nullptr;
 
