@@ -114,18 +114,121 @@ namespace
     // The sizes a choice item can give ("| size large").
     const QStringList kItemSizes{"tiny", "small", "medium", "large", "huge", "gargantuan"};
 
-    // An item line's "| size large" (any case), as the size; nullopt
-    // without a "|" or with something else after it.
-    std::optional<QString> itemSize(const QString &line)
+    // An item line split at its "|"s (trimmed): the item, then what it
+    // changes. A "|" inside braces ("{steps|1d6|10=2d6}") isn't a split.
+    QStringList splitItemLine(const QString &line)
     {
-        static const QRegularExpression part(QStringLiteral(R"(\|\s*size\s+(\w+)\s*$)"),
-                                             QRegularExpression::CaseInsensitiveOption);
-        const QRegularExpressionMatch match = part.match(line);
-        if (!match.hasMatch() || !kItemSizes.contains(match.captured(1).toLower()))
+        QStringList parts;
+        QString current;
+        int depth = 0;
+        for (const QChar c : line)
+        {
+            if (c == QLatin1Char('{'))
+            {
+                ++depth;
+            }
+            else if (c == QLatin1Char('}') && depth > 0)
+            {
+                --depth;
+            }
+            if (c == QLatin1Char('|') && depth == 0)
+            {
+                parts << current.trimmed();
+                current.clear();
+                continue;
+            }
+            current += c;
+        }
+        parts << current.trimmed();
+        return parts;
+    }
+
+    // An item line's changes, from its parts after the first: "size large"
+    // (the size it becomes), "melee plus brood fever" and "all plus 1d6
+    // fire" (Strike damage, as strikeDamageAdd), any case. nullopt without
+    // any, or if one can't be read (it then stays in the label, for
+    // checkForm() to point out).
+    std::optional<QJsonObject> itemChanges(const QStringList &parts)
+    {
+        if (parts.size() < 2)
         {
             return std::nullopt;
         }
-        return match.captured(1).toLower();
+        static const QRegularExpression sizePart(QStringLiteral(R"(^size\s+(\w+)$)"),
+                                                 QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression damagePart(QStringLiteral(R"(^(melee|all)\s+(\S.*)$)"),
+                                                   QRegularExpression::CaseInsensitiveOption);
+        QJsonObject changes;
+        QJsonObject damage;
+        for (qsizetype i = 1; i < parts.size(); ++i)
+        {
+            const QRegularExpressionMatch size = sizePart.match(parts.at(i));
+            const QRegularExpressionMatch extra = damagePart.match(parts.at(i));
+            if (size.hasMatch() && kItemSizes.contains(size.captured(1).toLower()) &&
+                !changes.contains(QStringLiteral("size")))
+            {
+                changes.insert(QStringLiteral("size"), size.captured(1).toLower());
+            }
+            else if (extra.hasMatch() && !damage.contains(extra.captured(1).toLower()))
+            {
+                damage.insert(extra.captured(1).toLower(), extra.captured(2).trimmed());
+            }
+            else
+            {
+                return std::nullopt;
+            }
+        }
+        if (!damage.isEmpty())
+        {
+            changes.insert(QStringLiteral("strikeDamageAdd"), damage);
+        }
+        return changes;
+    }
+
+    // An item's changes as the Items box shows them after its label ("|
+    // size large | melee plus brood fever"); nullopt if it can't show them
+    // (they're then in the Advanced box).
+    std::optional<QString> itemChangesText(const QJsonObject &changes)
+    {
+        QString text;
+        for (auto it = changes.begin(); it != changes.end(); ++it)
+        {
+            if (it.key() == QLatin1String("size") && kItemSizes.contains(it.value().toString()))
+            {
+                continue;
+            }
+            if (it.key() != QLatin1String("strikeDamageAdd") || !it.value().isObject())
+            {
+                return std::nullopt;
+            }
+            const QJsonObject damage = it.value().toObject();
+            for (auto d = damage.begin(); d != damage.end(); ++d)
+            {
+                const QString plus = d.value().toString().trimmed();
+                if ((d.key() != QLatin1String("all") && d.key() != QLatin1String("melee")) || !d.value().isString() ||
+                    plus.isEmpty() || splitItemLine(plus).size() != 1)
+                {
+                    return std::nullopt;
+                }
+            }
+        }
+        if (changes.isEmpty())
+        {
+            return std::nullopt;
+        }
+        if (changes.contains(QStringLiteral("size")))
+        {
+            text += QStringLiteral(" | size ") + changes.value(QStringLiteral("size")).toString();
+        }
+        const QJsonObject damage = changes.value(QStringLiteral("strikeDamageAdd")).toObject();
+        for (const QString &key : {QStringLiteral("all"), QStringLiteral("melee")})
+        {
+            if (damage.contains(key))
+            {
+                text += QStringLiteral(" | ") + key + QLatin1Char(' ') + damage.value(key).toString().trimmed();
+            }
+        }
+        return text;
     }
 
     // A typed entry ("fire" resistance, "fly" Speed) as one line: "fire 5",
@@ -1309,7 +1412,8 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
                          "abilities; \"armored\": a checkbox choice) is made only when it's picked. So is a "
                          "Speed, resistance, weakness or HP ability line ending in \"when\" and the choice "
                          "(\"fly 25 when heritage:skywatcher\"). An item followed by \"| size large\" "
-                         "changes the size when it's picked.")));
+                         "changes the size when it's picked; \"| melee plus brood fever\" or \"| all plus 1d6 "
+                         "fire\" adds to its melee or all Strikes' damage.")));
     choices_ = new ObjectListEditor(tr("choice"), [](const QJsonObject &o) {
         const QString label = o.value(QStringLiteral("label")).toString();
         return label.isEmpty() ? o.value(QStringLiteral("key")).toString() : label;
@@ -1349,11 +1453,10 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
                     QString line = (item.value(QStringLiteral("on")).toBool() ? QStringLiteral("*") : QString()) +
                                    item.value(QStringLiteral("key")).toString() + QStringLiteral(": ") +
                                    item.value(QStringLiteral("label")).toString();
-                    if (const QString size =
-                            item.value(QStringLiteral("changes")).toObject().value(QStringLiteral("size")).toString();
-                        !size.isEmpty())
+                    if (const std::optional<QString> changes =
+                            itemChangesText(item.value(QStringLiteral("changes")).toObject()))
                     {
-                        line += QStringLiteral(" | size ") + size;
+                        line += *changes;
                     }
                     out << line;
                 }
@@ -1369,13 +1472,15 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
                         item.insert(QStringLiteral("on"), true);
                         line = line.mid(1).trimmed();
                     }
-                    // "large: Large | size large": the size it becomes when
-                    // picked. Anything else after "|" stays in the label,
-                    // for checkForm() to point out.
-                    if (const std::optional<QString> size = itemSize(line))
+                    // "large: Large | size large", "fever: Fever | melee
+                    // plus fever": what it changes when picked. Anything
+                    // else after "|" stays in the label, for checkForm() to
+                    // point out.
+                    const QStringList parts = splitItemLine(line);
+                    if (const std::optional<QJsonObject> changes = itemChanges(parts))
                     {
-                        item.insert(QStringLiteral("changes"), QJsonObject{{QStringLiteral("size"), *size}});
-                        line = line.left(line.lastIndexOf(QLatin1Char('|'))).trimmed();
+                        item.insert(QStringLiteral("changes"), *changes);
+                        line = parts.first();
                     }
                     const qsizetype colon = line.indexOf(QLatin1Char(':'));
                     const QString label = colon < 0 ? line : line.mid(colon + 1).trimmed();
@@ -1546,15 +1651,12 @@ bool AdjustmentEditor::formShows(const QString &key, const QJsonValue &value, bo
                             return false;
                         }
                     }
-                    // Its changes: only a size ("| size large").
-                    if (i.contains(QStringLiteral("changes")))
+                    // Its changes: a size and melee or all Strike damage
+                    // ("| size large | melee plus brood fever").
+                    if (i.contains(QStringLiteral("changes")) &&
+                        !itemChangesText(i.value(QStringLiteral("changes")).toObject()))
                     {
-                        const QJsonObject changes = i.value(QStringLiteral("changes")).toObject();
-                        if (changes.size() != 1 ||
-                            !kItemSizes.contains(changes.value(QStringLiteral("size")).toString()))
-                        {
-                            return false;
-                        }
+                        return false;
                     }
                 }
             }
@@ -2286,15 +2388,16 @@ QList<HomebrewEditor::FieldProblem> AdjustmentEditor::checkForm() const
             problems.push_back({choices_, tr("A choice needs a key (what \"Only when\" names).")});
         }
         choiceKeys << key;
-        // A "|" the Items box couldn't read ("| size large" is what it reads).
+        // A "|" the Items box couldn't read (see itemChanges()).
         for (const QJsonValue &item : o.value(QStringLiteral("items")).toArray())
         {
             const QString label = item.toObject().value(QStringLiteral("label")).toString();
             if (label.contains(QLatin1Char('|')))
             {
-                problems.push_back({choices_, tr("\"%1\" (in %2's Items): after \"|\" only a size can follow, "
-                                                 "like \"| size large\" (tiny, small, medium, large, huge or "
-                                                 "gargantuan).")
+                problems.push_back({choices_, tr("\"%1\" (in %2's Items): after \"|\" can follow a size, like "
+                                                 "\"| size large\" (tiny, small, medium, large, huge or "
+                                                 "gargantuan), or Strike damage, like \"| melee plus brood "
+                                                 "fever\" or \"| all plus 1d6 fire\", each once.")
                                                   .arg(label, key)});
             }
         }

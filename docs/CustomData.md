@@ -224,6 +224,11 @@ the thrusters checkbox is ticked. `| size large` after an item makes the
 creature Large when that item is picked. Everything before the `|` is what
 the dialog shows. Choose the standard frame and its size doesn't change.
 
+An item can also add to its Strikes' damage when it's picked: `| melee plus
+brood fever` for its melee Strikes, `| all plus 1d6 fire` for all of them.
+Several can follow one item, each once: `big: Big frame | size large |
+melee plus 1d6 bludgeoning`.
+
 The same file, as written:
 
 ```json
@@ -461,7 +466,7 @@ With `"choices"`, applying it opens an options dialog (set `"dialog":
 | `type` | `"pick"` (several of, as checkboxes), `"choice"` (one of, as a list), `"check"` (one checkbox) or `"text"` (typed text). |
 | `label` | Its title in the dialog. |
 | `note` | A grey line under it. |
-| `items` | For pick and choice: `[{"key": "rock-hide", "label": "Rock Hide", "on": true}]`. `"on"`: ticked at first. An item can have `"tip"` (a tooltip), `"minLevel"` (offered only from that level, after the change) and `"changes"` (changes made only when it's picked, in the same format as the main `changes`). In the form's Items box, an item's size change is written after a `\|`: `large: Large frame \| size large`; other changes go in the Advanced box. |
+| `items` | For pick and choice: `[{"key": "rock-hide", "label": "Rock Hide", "on": true}]`. `"on"`: ticked at first. An item can have `"tip"` (a tooltip), `"minLevel"` (offered only from that level, after the change) and `"changes"` (changes made only when it's picked, in the same format as the main `changes`). In the form's Items box, an item's size change and melee or all Strike damage are written after a `\|` each: `large: Large frame \| size large \| melee plus 1d6 bludgeoning` (`size` and `strikeDamageAdd`); other changes go in the Advanced box. |
 | `default` | For check (`true`/`false`), text or choice (an item's key). |
 | `placeholder` | For text: grey example text in the box. |
 | `minLevel` | For check: offered only from that level. |
