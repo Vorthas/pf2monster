@@ -1,0 +1,273 @@
+{
+    "format": 1,
+    "kind": "template",
+    "id": "rimebound",
+    "name": "Rimebound",
+    "group": "Examples",
+    "prefix": "Rimebound",
+    "rules": "A living creature hollowed out by an alien cold: higher level, cold aura and breath, cold on its melee Strikes, weak to fire; optional claws, a mutant ancestry and gifts.",
+    "optional": "Cannot be applied to constructs, elementals, undead or incorporeal creatures. Gives the creature a cold home it returns to if it can.",
+    "appliesTo": {
+        "min": 1,
+        "max": 24,
+        "traits": [
+            "!construct",
+            "!elemental",
+            "!undead",
+            "!incorporeal"
+        ]
+    },
+    "dialog": "options",
+    "changes": {
+        "level": [
+            {
+                "change": 1
+            }
+        ],
+        "bonus": 1,
+        "hp": [
+            {
+                "change": 5,
+                "max": 5
+            },
+            {
+                "change": 10,
+                "max": 11
+            },
+            {
+                "change": 15
+            }
+        ],
+        "attributes": [
+            {
+                "attribute": "intelligence",
+                "set": -4
+            },
+            {
+                "attribute": "constitution",
+                "change": 1
+            },
+            {
+                "attribute": "dexterity",
+                "change": -1,
+                "min": 0
+            }
+        ],
+        "traits": [
+            "cold"
+        ],
+        "replaceOrAdd": {
+            "any ancestry": {
+                "to": "mutant",
+                "when": "hollowed"
+            }
+        },
+        "rarity": "uncommon",
+        "senses": [
+            "darkvision",
+            "heatsight (imprecise) 30 feet"
+        ],
+        "removeLanguages": [
+            "all"
+        ],
+        "landSpeed": {
+            "add": -5
+        },
+        "speeds": [
+            {
+                "type": "burrow",
+                "steps": [
+                    {
+                        "change": 15
+                    }
+                ],
+                "when": "gifts:ice-stride"
+            }
+        ],
+        "immunities": [
+            "cold",
+            "paralyzed"
+        ],
+        "removeImmunities": [
+            "fire"
+        ],
+        "resistances": [
+            {
+                "type": "electricity",
+                "expr": "max(3, level / 3)"
+            },
+            {
+                "type": "physical",
+                "expr": "max(3, resmin)",
+                "suffix": "(except bludgeoning)"
+            }
+        ],
+        "weaknesses": [
+            {
+                "type": "fire",
+                "expr": "max(5, resmin)"
+            }
+        ],
+        "hpAbilities": [
+            {
+                "type": "fast healing",
+                "expr": "max(2, level / 3)",
+                "suffix": "(while touching ice or snow)",
+                "when": "gifts:deep-frost"
+            }
+        ],
+        "abilityDcs": [
+            {
+                "change": 1,
+                "match": "cold"
+            }
+        ],
+        "strikeDamageAdd": {
+            "melee": "plus {steps|1d6|10=2d6|16=3d6} cold"
+        },
+        "splitAreaDamage": "cold"
+    },
+    "abilities": [
+        {
+            "key": "numbing-cold",
+            "name": "Numbing Cold",
+            "type": "general",
+            "actions": "none",
+            "traits": "aura, cold, mental",
+            "description": "10 feet. A living creature that enters or starts its turn in the aura must succeed at a DC {dc:standard} Fortitude save or be stupefied 1 for 1 round (stupefied 2 on a critical failure). A creature that succeeds is temporarily immune for 1 minute."
+        },
+        {
+            "key": "whispers",
+            "name": "Whispers from Below",
+            "type": "general",
+            "actions": "none",
+            "traits": "mental",
+            "description": "{Name} still hears the voice of {opt:source}. Creatures that share this voice within 60 feet always know where {name} is."
+        },
+        {
+            "key": "brittle",
+            "name": "Brittle",
+            "type": "defense",
+            "actions": "none",
+            "description": "When {name} takes fire damage, it is also clumsy 1 until the end of its next turn."
+        },
+        {
+            "key": "frost-breath",
+            "name": "Frost Breath",
+            "type": "offense",
+            "actions": "two",
+            "traits": "cold",
+            "description": "{Name} breathes a {opt:breath}-foot cone of freezing mist that deals {area:limited} cold damage (DC {dc:standard} basic Reflex save). It can't use Frost Breath again for 1d4 rounds."
+        },
+        {
+            "key": "ice-stride",
+            "name": "Ice Stride",
+            "type": "offense",
+            "actions": "none",
+            "description": "{Name} ignores difficult terrain made of ice or snow and can burrow through packed snow and ice, leaving a tunnel behind.",
+            "when": "gifts:ice-stride"
+        },
+        {
+            "key": "rime-fever",
+            "name": "Rime Fever",
+            "type": "offense",
+            "actions": "none",
+            "traits": "cold, disease",
+            "description": "**Saving Throw** DC {dc:standard} Fortitude; **Stage 1** carrier with no ill effect (1 day); **Stage 2** clumsy 1 (1 day); **Stage 3** clumsy 2 and slowed 1 (1 day); **Stage 4** the victim freezes solid and dies.",
+            "when": "gifts:rime-fever"
+        }
+    ],
+    "strikes": [
+        {
+            "key": "rime-claw",
+            "name": "rime claw",
+            "type": "Melee",
+            "from": "none",
+            "attack": "high",
+            "damage": "moderate",
+            "damageType": "slashing",
+            "traits": "agile",
+            "when": "claws"
+        }
+    ],
+    "choices": [
+        {
+            "key": "claws",
+            "type": "check",
+            "label": "No natural attacks: add rime claws",
+            "default": false
+        },
+        {
+            "key": "hollowed",
+            "type": "check",
+            "label": "Nothing left of who it was: replace its ancestry with mutant",
+            "note": "When nobody could tell what it used to be.",
+            "default": false
+        },
+        {
+            "key": "breath",
+            "type": "choice",
+            "label": "Frost Breath cone",
+            "default": "15",
+            "items": [
+                {
+                    "key": "15",
+                    "label": "15"
+                },
+                {
+                    "key": "30",
+                    "label": "30"
+                }
+            ]
+        },
+        {
+            "key": "source",
+            "type": "text",
+            "label": "What hollowed it",
+            "note": "Named in Whispers from Below, in lower case.",
+            "placeholder": "a dead star, a frozen god, the cold between worlds",
+            "default": "a dead star"
+        },
+        {
+            "key": "gifts",
+            "type": "pick",
+            "label": "Gifts of the cold",
+            "items": [
+                {
+                    "key": "rime-fever",
+                    "label": "Rime Fever",
+                    "changes": {
+                        "strikeDamageAdd": {
+                            "melee": "plus rime fever"
+                        }
+                    }
+                },
+                {
+                    "key": "ice-stride",
+                    "label": "Ice Stride",
+                    "on": true
+                },
+                {
+                    "key": "deep-frost",
+                    "label": "Deep frost (fast healing)"
+                },
+                {
+                    "key": "frostbite",
+                    "label": "Frostbite",
+                    "changes": {
+                        "strikeDamageAdd": {
+                            "all": "plus {steps|1|8=2|15=3} persistent cold"
+                        }
+                    }
+                },
+                {
+                    "key": "glacial-bulk",
+                    "label": "Glacial bulk",
+                    "changes": {
+                        "size": "large"
+                    }
+                }
+            ]
+        }
+    ]
+}

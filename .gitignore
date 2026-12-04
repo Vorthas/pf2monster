@@ -36,3 +36,5 @@ tools/*-Todo.txt
 PF2eMonsterBuilderPlan.txt
 tools/PlanHistory.txt
 tools/Measurements.txt
+# Harness baselines: made from the local test/ creatures
+tools/baselines/

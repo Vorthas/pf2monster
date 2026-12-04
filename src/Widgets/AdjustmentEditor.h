@@ -168,7 +168,7 @@ private:
     QCheckBox *skipPerception_ = nullptr;
     QCheckBox *skipDcs_ = nullptr;
     QSpinBox *strikeDamage_ = nullptr;
-    QSpinBox *hp_ = nullptr;
+    QLineEdit *hp_ = nullptr;
     QSpinBox *spellBonus_ = nullptr;
     QPlainTextEdit *abilityDcs_ = nullptr;
     QPlainTextEdit *attributes_ = nullptr;

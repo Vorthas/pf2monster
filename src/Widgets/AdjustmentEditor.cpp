@@ -107,6 +107,98 @@ namespace
         return QJsonArray{QJsonObject{{QStringLiteral("change"), change}}};
     }
 
+    // HP steps as the form writes them: "15", or "5 | 6=10 | 12=15" (5 at
+    // first, 10 from level 6, 15 from level 12; levels before the change,
+    // like Paizo's tables by starting level). Only steps with a "max" in
+    // rising order and a last one without it can be shown; nullopt
+    // otherwise. No steps: empty text.
+    std::optional<QString> stepsText(const QJsonValue &steps)
+    {
+        const QJsonArray list = steps.toArray();
+        QStringList parts;
+        std::optional<int> previousMax;
+        for (qsizetype i = 0; i < list.size(); ++i)
+        {
+            const QJsonObject step = list.at(i).toObject();
+            const bool last = i == list.size() - 1;
+            if (!step.value(QStringLiteral("change")).isDouble() || step.contains(QStringLiteral("min")) ||
+                step.size() != (last ? 1 : 2) || (!last && !step.value(QStringLiteral("max")).isDouble()))
+            {
+                return std::nullopt;
+            }
+            const int change = step.value(QStringLiteral("change")).toInt();
+            if (previousMax)
+            {
+                parts << QStringLiteral("%1=%2").arg(*previousMax + 1).arg(change);
+            }
+            else
+            {
+                parts << QString::number(change);
+            }
+            if (!last)
+            {
+                const int max = step.value(QStringLiteral("max")).toInt();
+                if (previousMax && max <= *previousMax)
+                {
+                    return std::nullopt;
+                }
+                previousMax = max;
+            }
+        }
+        return parts.join(QStringLiteral(" | "));
+    }
+
+    // The steps typed as stepsText writes them; nullopt if they can't be
+    // read. Empty text or "0": no steps.
+    std::optional<QJsonArray> stepsFromText(const QString &text)
+    {
+        static const QRegularExpression number(QStringLiteral(R"(^[+-]?\d+$)"));
+        static const QRegularExpression fromLevel(QStringLiteral(R"(^(-?\d+)\s*=\s*([+-]?\d+)$)"));
+        const QStringList parts = text.split(QLatin1Char('|'));
+        if (text.trimmed().isEmpty())
+        {
+            return QJsonArray();
+        }
+        const QString first = parts.first().trimmed();
+        if (!number.match(first).hasMatch())
+        {
+            return std::nullopt;
+        }
+        std::vector<int> changes{first.toInt()};
+        std::vector<int> froms;
+        for (qsizetype i = 1; i < parts.size(); ++i)
+        {
+            const QRegularExpressionMatch m = fromLevel.match(parts.at(i).trimmed());
+            if (!m.hasMatch())
+            {
+                return std::nullopt;
+            }
+            const int from = m.captured(1).toInt();
+            if (!froms.empty() && from <= froms.back())
+            {
+                return std::nullopt;
+            }
+            froms.push_back(from);
+            changes.push_back(m.captured(2).toInt());
+        }
+        if (changes.size() == 1 && changes.front() == 0)
+        {
+            return QJsonArray();
+        }
+        QJsonArray steps;
+        for (std::size_t i = 0; i < changes.size(); ++i)
+        {
+            QJsonObject step;
+            if (i < froms.size())
+            {
+                step.insert(QStringLiteral("max"), froms.at(i) - 1);
+            }
+            step.insert(QStringLiteral("change"), changes.at(i));
+            steps.append(step);
+        }
+        return steps;
+    }
+
     // A condition as typed at the end of a line ("fly 25 when
     // heritage:skywatcher"): choice keys and items, "!" and "&".
     const QString kWhenPattern = QStringLiteral(R"(!?[\w-]+(?::[\w-]+)?(?:\s*&\s*!?[\w-]+(?::[\w-]+)?)*)");
@@ -144,10 +236,11 @@ namespace
     }
 
     // An item line's changes, from its parts after the first: "size large"
-    // (the size it becomes), "melee plus brood fever" and "all plus 1d6
-    // fire" (Strike damage, as strikeDamageAdd), any case. nullopt without
-    // any, or if one can't be read (it then stays in the label, for
-    // checkForm() to point out).
+    // (the size it becomes), "grow 1" or "grow 1 reach 5" (sizes larger,
+    // and reach at Huge or bigger), "traits holy, fire" (traits it gains),
+    // "melee plus brood fever" and "all plus 1d6 fire" (Strike damage, as
+    // strikeDamageAdd), any case. nullopt without any, or if one can't be
+    // read (it then stays in the label, for checkForm() to point out).
     std::optional<QJsonObject> itemChanges(const QStringList &parts)
     {
         if (parts.size() < 2)
@@ -158,16 +251,40 @@ namespace
                                                  QRegularExpression::CaseInsensitiveOption);
         static const QRegularExpression damagePart(QStringLiteral(R"(^(melee|all)\s+(\S.*)$)"),
                                                    QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression growPart(QStringLiteral(R"(^grow\s+(\d+)(?:\s+reach\s+(\d+))?$)"),
+                                                 QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression traitsPart(QStringLiteral(R"(^traits?\s+(\S.*)$)"),
+                                                   QRegularExpression::CaseInsensitiveOption);
         QJsonObject changes;
         QJsonObject damage;
         for (qsizetype i = 1; i < parts.size(); ++i)
         {
             const QRegularExpressionMatch size = sizePart.match(parts.at(i));
             const QRegularExpressionMatch extra = damagePart.match(parts.at(i));
+            const QRegularExpressionMatch grow = growPart.match(parts.at(i));
+            const QRegularExpressionMatch traits = traitsPart.match(parts.at(i));
             if (size.hasMatch() && kItemSizes.contains(size.captured(1).toLower()) &&
                 !changes.contains(QStringLiteral("size")))
             {
                 changes.insert(QStringLiteral("size"), size.captured(1).toLower());
+            }
+            else if (grow.hasMatch() && grow.captured(1).toInt() > 0 && !changes.contains(QStringLiteral("grow")))
+            {
+                QJsonObject g{{QStringLiteral("sizes"), grow.captured(1).toInt()}};
+                if (!grow.captured(2).isEmpty())
+                {
+                    g.insert(QStringLiteral("reach"), grow.captured(2).toInt());
+                }
+                changes.insert(QStringLiteral("grow"), g);
+            }
+            else if (traits.hasMatch() && !changes.contains(QStringLiteral("traits")))
+            {
+                const QJsonArray list = commaList(traits.captured(1));
+                if (list.isEmpty())
+                {
+                    return std::nullopt;
+                }
+                changes.insert(QStringLiteral("traits"), list);
             }
             else if (extra.hasMatch() && !damage.contains(extra.captured(1).toLower()))
             {
@@ -197,6 +314,43 @@ namespace
             {
                 continue;
             }
+            if (it.key() == QLatin1String("grow"))
+            {
+                // {"sizes": 1} or {"sizes": 1, "reach": 5}.
+                const QJsonObject g = it.value().toObject();
+                for (auto k = g.begin(); k != g.end(); ++k)
+                {
+                    if ((k.key() != QLatin1String("sizes") && k.key() != QLatin1String("reach")) ||
+                        !k.value().isDouble() || k.value().toInt() < 0 || k.value().toDouble() != k.value().toInt())
+                    {
+                        return std::nullopt;
+                    }
+                }
+                if (g.value(QStringLiteral("sizes")).toInt() < 1)
+                {
+                    return std::nullopt;
+                }
+                continue;
+            }
+            if (it.key() == QLatin1String("traits"))
+            {
+                // Plain trait names, as "traits holy, fire" writes them.
+                const QJsonArray list = it.value().toArray();
+                if (!it.value().isArray() || list.isEmpty())
+                {
+                    return std::nullopt;
+                }
+                for (const QJsonValue &t : list)
+                {
+                    const QString trait = t.toString();
+                    if (!t.isString() || trait.isEmpty() || trait != trait.trimmed() ||
+                        trait.contains(QLatin1Char(',')) || trait.contains(QLatin1Char('|')))
+                    {
+                        return std::nullopt;
+                    }
+                }
+                continue;
+            }
             if (it.key() != QLatin1String("strikeDamageAdd") || !it.value().isObject())
             {
                 return std::nullopt;
@@ -219,6 +373,24 @@ namespace
         if (changes.contains(QStringLiteral("size")))
         {
             text += QStringLiteral(" | size ") + changes.value(QStringLiteral("size")).toString();
+        }
+        if (changes.contains(QStringLiteral("grow")))
+        {
+            const QJsonObject g = changes.value(QStringLiteral("grow")).toObject();
+            text += QStringLiteral(" | grow ") + QString::number(g.value(QStringLiteral("sizes")).toInt());
+            if (g.contains(QStringLiteral("reach")))
+            {
+                text += QStringLiteral(" reach ") + QString::number(g.value(QStringLiteral("reach")).toInt());
+            }
+        }
+        if (changes.contains(QStringLiteral("traits")))
+        {
+            QStringList traits;
+            for (const QJsonValue &t : changes.value(QStringLiteral("traits")).toArray())
+            {
+                traits << t.toString();
+            }
+            text += QStringLiteral(" | traits ") + traits.join(QStringLiteral(", "));
         }
         const QJsonObject damage = changes.value(QStringLiteral("strikeDamageAdd")).toObject();
         for (const QString &key : {QStringLiteral("all"), QStringLiteral("melee")})
@@ -1133,8 +1305,12 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
     fieldOf_.insert(QStringLiteral("bonusSkip"), bonusRow);
     strikeDamage_ = spin(-10, 20);
     addRow(form, tr("Strike damage"), strikeDamage_, QStringLiteral("strikeDamage"));
-    hp_ = spin(-500, 500);
-    addRow(form, tr("HP change"), hp_, QStringLiteral("hp"));
+    hp_ = new QLineEdit;
+    hp_->setPlaceholderText(tr("15, or 5 | 6=10 | 12=15 (by level before the change)"));
+    addRow(form, tr("HP change"), hp_, QStringLiteral("hp"), true,
+           tr("A number, or steps by the creature's level before this change (as Paizo's tables go by "
+              "starting level): \"5 | 6=10 | 12=15\" is 5 at first, 10 from level 6, 15 from level 12. "
+              "Negative numbers lower its HP: \"-40 | 15=-60\""));
     spellBonus_ = spin(-10, 10);
     addRow(form, tr("Spell DC and attack"), spellBonus_, QStringLiteral("spellBonus"));
     abilityDcs_ = lines(tr("-2 (one per line: added to the DCs in the abilities it has); +2 poison, spore: only "
@@ -1412,8 +1588,10 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
                          "abilities; \"armored\": a checkbox choice) is made only when it's picked. So is a "
                          "Speed, resistance, weakness or HP ability line ending in \"when\" and the choice "
                          "(\"fly 25 when heritage:skywatcher\"). An item followed by \"| size large\" "
-                         "changes the size when it's picked; \"| melee plus brood fever\" or \"| all plus 1d6 "
-                         "fire\" adds to its melee or all Strikes' damage.")));
+                         "changes the size when it's picked; \"| grow 1\" (or \"| grow 1 reach 5\") makes it one size "
+                         "larger; \"| traits holy\" adds traits; \"| melee plus brood fever\" or \"| all plus "
+                         "1d6 fire\" adds to its melee or all Strikes' damage. A choice can itself be \"Only "
+                         "when\" another is picked.")));
     choices_ = new ObjectListEditor(tr("choice"), [](const QJsonObject &o) {
         const QString label = o.value(QStringLiteral("label")).toString();
         return label.isEmpty() ? o.value(QStringLiteral("key")).toString() : label;
@@ -1432,17 +1610,29 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
                                 "large: Large | size large (the size it becomes when picked)"), 4);
         auto *def = new QLineEdit;
         def->setPlaceholderText(tr("a checkbox: true; typed text: its default"));
+        auto *placeholder = new QLineEdit;
+        placeholder->setPlaceholderText(tr("typed text: grey example text in its empty box, like this"));
+        auto *itemsFrom = combo({{"", tr("the Items box")},
+                                 {"domains", tr("every domain (built-in and homebrew), then the Items box")}});
+        auto *choiceWhen = new QLineEdit;
+        choiceWhen->setPlaceholderText(tr("empty: always shown; abilities:unusual-bane: only when that choice is picked"));
         QFormLayout *f = choices_->fields();
         f->addRow(tr("Key"), key);
         f->addRow(tr("Kind"), type);
         f->addRow(tr("Label"), label);
         f->addRow(tr("Note"), note);
+        f->addRow(tr("Items from"), itemsFrom);
         f->addRow(tr("Items"), items);
         f->addRow(tr("Default"), def);
+        f->addRow(tr("Placeholder"), placeholder);
+        f->addRow(tr("Only when"), choiceWhen);
         choices_->bind(QStringLiteral("key"), key);
         choices_->bind(QStringLiteral("type"), type);
         choices_->bind(QStringLiteral("label"), label);
         choices_->bind(QStringLiteral("note"), note);
+        choices_->bind(QStringLiteral("placeholder"), placeholder);
+        choices_->bind(QStringLiteral("itemsFrom"), itemsFrom);
+        choices_->bind(QStringLiteral("when"), choiceWhen);
         choices_->bindCustom(
             items,
             [items](const QJsonObject &o) {
@@ -1508,7 +1698,13 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
                 const QString text = def->text().trimmed();
                 if (text.isEmpty())
                 {
-                    o.remove(QStringLiteral("default"));
+                    // An empty default the file already had (a domain
+                    // choice's "(none)") stays.
+                    const QJsonValue was = o.value(QStringLiteral("default"));
+                    if (!was.isString() || !was.toString().isEmpty())
+                    {
+                        o.remove(QStringLiteral("default"));
+                    }
                 }
                 else if (text == QLatin1String("true") || text == QLatin1String("false"))
                 {
@@ -1629,7 +1825,8 @@ bool AdjustmentEditor::formShows(const QString &key, const QJsonValue &value, bo
         }
         if (key == QLatin1String("choices"))
         {
-            static const QSet<QString> choiceKeys{"key", "type", "label", "note", "default", "items"};
+            static const QSet<QString> choiceKeys{"key",         "type",      "label", "note", "default",
+                                                  "placeholder", "itemsFrom", "when",  "items"};
             static const QSet<QString> itemKeys{"key", "label", "on", "changes"};
             for (const QJsonValue &v : value.toArray())
             {
@@ -1640,6 +1837,11 @@ bool AdjustmentEditor::formShows(const QString &key, const QJsonValue &value, bo
                     {
                         return false;
                     }
+                }
+                if (o.contains(QStringLiteral("itemsFrom")) &&
+                    o.value(QStringLiteral("itemsFrom")).toString() != QLatin1String("domains"))
+                {
+                    return false;
                 }
                 for (const QJsonValue &item : o.value(QStringLiteral("items")).toArray())
                 {
@@ -1667,9 +1869,13 @@ bool AdjustmentEditor::formShows(const QString &key, const QJsonValue &value, bo
     {
         return false;
     }
-    if (key == QLatin1String("level") || key == QLatin1String("hp"))
+    if (key == QLatin1String("level"))
     {
         return value.toArray().isEmpty() || singleChange(value).has_value();
+    }
+    if (key == QLatin1String("hp"))
+    {
+        return stepsText(value).has_value();
     }
     if (key == QLatin1String("bonusSkip"))
     {
@@ -1889,7 +2095,7 @@ void AdjustmentEditor::fillForm(const QString &name, const QJsonObject &entry)
     skipPerception_->setChecked(skip.contains(QStringLiteral("perception")));
     skipDcs_->setChecked(skip.contains(QStringLiteral("dcs")));
     strikeDamage_->setValue(changes.value(QStringLiteral("strikeDamage")).toInt());
-    hp_->setValue(showsHere("hp") ? singleChange(changes.value(QStringLiteral("hp"))).value_or(0) : 0);
+    hp_->setText(showsHere("hp") ? stepsText(changes.value(QStringLiteral("hp"))).value_or(QString()) : QString());
     spellBonus_->setValue(changes.value(QStringLiteral("spellBonus")).toInt());
     QStringList dcLines;
     if (showsHere("abilityDcs"))
@@ -2059,9 +2265,12 @@ QJsonObject AdjustmentEditor::readForm(QString *name) const
         changes.insert(QStringLiteral("bonusSkip"), skip);
     }
     number("strikeDamage", strikeDamage_->value());
-    if (hp_->value() != 0 && shows(QStringLiteral("hp")))
+    if (shows(QStringLiteral("hp")))
     {
-        changes.insert(QStringLiteral("hp"), stepsOf(hp_->value()));
+        if (const std::optional<QJsonArray> steps = stepsFromText(hp_->text()); steps && !steps->isEmpty())
+        {
+            changes.insert(QStringLiteral("hp"), *steps);
+        }
     }
     number("spellBonus", spellBonus_->value());
     QJsonArray dcs;
@@ -2270,6 +2479,13 @@ QList<HomebrewEditor::FieldProblem> AdjustmentEditor::checkForm() const
     {
         problems.push_back({name_, tr("It needs a name (what the menu shows).")});
     }
+    if (hp_->isEnabled() && !stepsFromText(hp_->text()))
+    {
+        problems.push_back({hp_, tr("HP change should be a number, like \"15\" or \"-20\", or steps by the "
+                                    "creature's level before this change, like \"5 | 6=10 | 12=15\" (5 at first, "
+                                    "10 from level 6, 15 from level 12; the levels going up): %1")
+                                     .arg(hp_->text().trimmed())});
+    }
     // Lines that can't be read.
     auto badLines = [&](QPlainTextEdit *edit, bool amountNeeded, const QString &example) {
         QStringList bad;
@@ -2396,8 +2612,10 @@ QList<HomebrewEditor::FieldProblem> AdjustmentEditor::checkForm() const
             {
                 problems.push_back({choices_, tr("\"%1\" (in %2's Items): after \"|\" can follow a size, like "
                                                  "\"| size large\" (tiny, small, medium, large, huge or "
-                                                 "gargantuan), or Strike damage, like \"| melee plus brood "
-                                                 "fever\" or \"| all plus 1d6 fire\", each once.")
+                                                 "gargantuan), growing, like \"| grow 1\" or \"| grow 1 reach "
+                                                 "5\", traits, like \"| traits holy\", or Strike damage, like "
+                                                 "\"| melee plus brood fever\" or \"| all plus 1d6 fire\", each "
+                                                 "once.")
                                                   .arg(label, key)});
             }
         }
@@ -2406,6 +2624,29 @@ QList<HomebrewEditor::FieldProblem> AdjustmentEditor::checkForm() const
     for (const QJsonValue &v : advanced().value(QStringLiteral("choices")).toArray())
     {
         choiceKeys << v.toObject().value(QStringLiteral("key")).toString();
+    }
+    // A choice's "Only when" names another choice.
+    for (const QJsonValue &v : choices_->items())
+    {
+        const QJsonObject o = v.toObject();
+        const QString when = o.value(QStringLiteral("when")).toString();
+        for (QString part : when.split(QLatin1Char('&'), Qt::SkipEmptyParts))
+        {
+            part = part.trimmed();
+            if (part.startsWith(QLatin1Char('!')))
+            {
+                part = part.mid(1);
+            }
+            const QString key = part.section(QLatin1Char(':'), 0, 0);
+            if (!key.isEmpty() && !choiceKeys.contains(key))
+            {
+                problems.push_back({choices_,
+                                    tr("\"%1\" (%2's Only when) names no choice of this one; it would never "
+                                       "be shown.")
+                                        .arg(when, o.value(QStringLiteral("label")).toString()),
+                                    false});
+            }
+        }
     }
     auto checkList = [&](ObjectListEditor *editor, const QString &what) {
         for (const QJsonValue &v : editor->items())

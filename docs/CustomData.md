@@ -168,7 +168,8 @@ same format, so they make good examples. So does `docs/examples/homebrew/`,
 a homebrew folder you can add as it is in **Homebrew > Homebrew Folders...**:
 it holds two serpentfolk ancestries (Zyss and Aapoph, in Creature or
 Hazard > Adjustments > Ancestry > Serpentfolk), worked out from Monster Core's
-serpentfolk, with choices, Strikes and abilities.
+serpentfolk, with choices, Strikes and abilities, and an advanced template,
+Rimebound (see [A third example](#a-third-example-an-advanced-template)).
 
 
 ## Adjustments and templates
@@ -226,6 +227,9 @@ the dialog shows. Choose the standard frame and its size doesn't change.
 
 An item can also add to its Strikes' damage when it's picked: `| melee plus
 brood fever` for its melee Strikes, `| all plus 1d6 fire` for all of them.
+It can make the creature larger instead of a set size: `| grow 1` is one
+size larger, `| grow 1 reach 5` also adds 5 feet of melee reach at Huge or
+bigger. And it can add traits: `| traits holy` (commas between several).
 Several can follow one item, each once: `big: Big frame | size large |
 melee plus 1d6 bludgeoning`.
 
@@ -262,6 +266,30 @@ one choice (`heritage`), give each item its size, and end the lines that
 belong to one heritage with `when heritage:skywatcher`. Abilities and Strikes
 use their **Only when** field for the same thing.
 
+### A third example: an advanced template
+
+`docs/examples/homebrew/adjustments/rimebound.json` is a Rimebound template
+(in Creature or Hazard > Templates > Examples once you add the folder): a
+living creature hollowed out by an alien cold. It touches most of what a
+template can change, and all of it can be edited in the form:
+
+| Part | What it shows |
+|---|---|
+| Applies to | Levels 1 to 24, and no constructs, elementals, undead or incorporeal creatures (`!construct`, ...). |
+| Level, bonus, HP | One level higher, +1 to its numbers, 15 more HP. |
+| Attributes | `intelligence = -4`, `constitution +1`, `dexterity -1 (min 0)`. |
+| Traits | Adds cold and makes it uncommon; its ancestry becomes mutant only when the "Nothing left of who it was" box is ticked (Replace traits, **only when** `hollowed`). |
+| Senses, languages, Speed | Darkvision and heatsight; loses all its languages; 5 feet slower, with a burrow Speed only with the Ice Stride gift (`burrow 15 when gifts:ice-stride`). |
+| Defenses | Immune to cold and paralyzed, loses a fire immunity, resistances and a fire weakness that grow with its level (`{=max(5, resmin)}`), fast healing only with the Deep frost gift. |
+| Ability DCs | Its own cold abilities' DCs +1 (`+1 cold`). |
+| Strikes | `plus {steps\|1d6\|10=2d6\|16=3d6} cold` on its melee Strikes; a rime claw only when the "No natural attacks" box is ticked. |
+| Area damage | Its own aura and area abilities deal half cold damage. |
+| Abilities | An aura and a breath using `{dc:standard}` and `{area:limited}`, a cone of 15 or 30 feet (`{opt:breath}`), a line naming what hollowed it (a typed text choice, `{opt:source}`), and two abilities that come with gifts. |
+| Choices | All four kinds. The gifts show what an item can change: Rime Fever adds `\| melee plus rime fever`, Frostbite `\| all plus {steps\|1\|8=2\|15=3} persistent cold`, Glacial bulk `\| size large`. |
+
+Open it in **Homebrew > Adjustments and Templates...** after adding the
+folder to see how each part is typed in the form.
+
 ### Main keys
 
 | Key | What it is |
@@ -297,6 +325,13 @@ level:
 "level": [{"change": 1}]
 "hp": [{"max": 4, "change": 10}, {"max": 19, "change": 20}, {"change": 30}]
 ```
+
+In the editor's form, HP change takes a number (`15`, or `-20` to lower
+it) or steps: the first change, then `level=change` from each level on, by
+the creature's level before the change (as Paizo's tables go by starting
+level). `10 | 5=20 | 20=30` is the `hp` above; a vampire's
+`-20 | 5=-30 | 8=-40 | 15=-60` lowers it. Steps written another way (with
+`min`, say) stay in the Advanced box. Level change is one number.
 
 **Typed entries.** Speeds, resistances, weaknesses and HP abilities are
 written as a type and an amount. The amount is either steps (as above) or a
@@ -466,12 +501,12 @@ With `"choices"`, applying it opens an options dialog (set `"dialog":
 | `type` | `"pick"` (several of, as checkboxes), `"choice"` (one of, as a list), `"check"` (one checkbox) or `"text"` (typed text). |
 | `label` | Its title in the dialog. |
 | `note` | A grey line under it. |
-| `items` | For pick and choice: `[{"key": "rock-hide", "label": "Rock Hide", "on": true}]`. `"on"`: ticked at first. An item can have `"tip"` (a tooltip), `"minLevel"` (offered only from that level, after the change) and `"changes"` (changes made only when it's picked, in the same format as the main `changes`). In the form's Items box, an item's size change and melee or all Strike damage are written after a `\|` each: `large: Large frame \| size large \| melee plus 1d6 bludgeoning` (`size` and `strikeDamageAdd`); other changes go in the Advanced box. |
+| `items` | For pick and choice: `[{"key": "rock-hide", "label": "Rock Hide", "on": true}]`. `"on"`: ticked at first. An item can have `"tip"` (a tooltip), `"minLevel"` (offered only from that level, after the change) and `"changes"` (changes made only when it's picked, in the same format as the main `changes`). In the form's Items box, an item's size, growing, traits and melee or all Strike damage are written after a `\|` each: `large: Large frame \| size large \| melee plus 1d6 bludgeoning`, `larger: One size larger \| grow 1 reach 5`, `holy: Holy \| traits holy` (`size`, `grow`, `traits` and `strikeDamageAdd`); other changes go in the Advanced box. |
 | `default` | For check (`true`/`false`), text or choice (an item's key). |
-| `placeholder` | For text: grey example text in the box. |
+| `placeholder` | For text: grey example text in the box (the editor's Placeholder field; not the same as the [text placeholders](#text-placeholders) like `{level}`). |
 | `minLevel` | For check: offered only from that level. |
-| `when` | Offered only when another choice is made. |
-| `itemsFrom` | `"domains"`: the items are every domain (built-in and homebrew). |
+| `when` | Offered only when another choice is made (the form's **Only when** field). |
+| `itemsFrom` | `"domains"`: the items are every domain (built-in and homebrew), with "(none)" first and any `items` after them (the form's **Items from** list). |
 
 A typed text choice can be used in texts as `{opt:key}`, and a prefix like
 `"Were{opt:animal|lower}"` makes "Werewolf".
