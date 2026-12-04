@@ -21,6 +21,7 @@ source file starts with:
 - When a user preference conflicts with AoN wording (e.g., Recall Knowledge, flat-check phrasing), ask rather than defaulting to AoN.
 - For larger features, write a phased plan first. After implementing, update the plan and history docs.
 - Test theming and appearance changes in the real environment (with QT_STYLE_OVERRIDE set), not only offscreen.
+- Help > Ability Text Placeholders / Ability Text Formulas (HelpDialog) show the placeholder table under "### Text placeholders" and the list under "#### Common Formulas" in docs/CustomData.md, built in at compile time. Any new text placeholder or formula option goes into that table or list (same format), so the dialogs show it; if one changes what the dialogs' lead-in sentences say (in HelpDialog::markdownFor), update those too.
 
 ## The sister project: pf2scribe
 

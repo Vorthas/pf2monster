@@ -13,6 +13,7 @@
 #include "Rendering/Theme.h"
 #include "Widgets/AdjustmentEditor.h"
 #include "Widgets/HazardEditor.h"
+#include "Widgets/HelpDialog.h"
 #include "Widgets/HomebrewEditors.h"
 #include "Widgets/HomebrewFoldersDialog.h"
 #include "Widgets/MonsterEditor.h"
@@ -510,6 +511,12 @@ MainWindow::MainWindow()
 
     // Help menu.
     QMenu *helpMenu = menuBar()->addMenu(tr("&Help"));
+    helpMenu->addAction(tr("Ability Text &Placeholders"), this, [] { HelpDialog::showTopic(HelpDialog::Topic::Placeholders); })
+        ->setStatusTip(tr("The {...} placeholders a text can use, like {dc:standard}: a window to keep open while "
+                          "you work"));
+    helpMenu->addAction(tr("Ability Text &Formulas"), this, [] { HelpDialog::showTopic(HelpDialog::Topic::Formulas); })
+        ->setStatusTip(tr("Common formulas for {=...} and homebrew: a window to keep open while you work"));
+    helpMenu->addSeparator();
     helpMenu->addAction(tr("&About"), this, &MainWindow::about);
 
     if (!restoreGeometry(QSettings().value(kGeometryKey).toByteArray()))
@@ -584,6 +591,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
         return;
     }
     QSettings().setValue(kGeometryKey, saveGeometry());
+    HelpDialog::closeAll();
     event->accept();
 }
 
@@ -1841,6 +1849,9 @@ void MainWindow::editHomebrew(HomebrewEditor *editor)
     // Each save reloads homebrew, without the problems message: the editor
     // shows its own.
     connect(editor, &HomebrewEditor::saved, this, [this] { reloadHomebrew(false); });
+    // Modal to the main window only, so the Help windows (owned by no
+    // window) stay usable beside it.
+    editor->setWindowModality(Qt::WindowModal);
     editor->exec();
 }
 

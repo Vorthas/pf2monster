@@ -529,6 +529,10 @@ depend on the options dialog (in the form: the **Only when** field, or
 Ability texts (and traits, names and Strike damage) can hold these; they are
 worked out for each monster:
 
+<!-- The app's Help > Ability Text Placeholders window shows this table (the
+first table under "### Text placeholders"; src/Widgets/HelpDialog.cpp). Add new
+placeholders as rows here and keep it the first table in this section. -->
+
 | Placeholder                                  | Becomes                                                                                                         |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `{Name}`, `{name}`                           | What the monster is called, with or without a capital ("The stonekin guard", or "Sziskazha" for a proper name). |
@@ -572,8 +576,18 @@ statistic left empty uses the benchmark value the statblock shows for it,
 as `[hp]` does.
 
 #### Common Formulas
+
+<!-- The app's Help > Ability Text Formulas window shows this list (the first
+list under "#### Common Formulas"; src/Widgets/HelpDialog.cpp). Add new
+formulas as "* " items here; a wrapped item continues on indented lines. -->
+
 * `max(1, level / 2)` is half the level, rounded down, and at least 1.
 * `max(1, (level + 1) / 2)` is half the level, rounded up, and at least 1.  Useful for scaling cantrip-like abilities and what cantrips and Focus Spells scale to.
+* `spelldc - 2` is 2 below its spell DC; any statistic works the same way (`ac - 4`, `athletics - 2`), for anything "lower than its own".
+* `hp / 10` is a tenth of its Hit Points (10%), rounded down, for abilities like Drink Blood; `hp / 3` is a third, and so on.
+* `max(5, resmin)` is the resistance table's low end for its level, and at least 5; `resmax` is the high end.  Useful for resistances and weaknesses a template gives.
+* `min(10, max(4, level / 2 + 1))` keeps a number between 4 and 10 (here a spell rank); `min(HIGH, max(LOW, ...))` around any formula does the same.
+* `1 + max(0, level) / 8` counts starting at 1 and goes up every 8 levels (2 from 8th, 3 from 16th, 4 from 24th); change the 8 for another step.
 * `max(1, (2 * level + 4) / 7)` counts starting at 1 and goes up at 5th, 9th, 12th, 16th, and 19th (and 23rd for monsters at that level).
 * `1 + min(1, max(0, level - 3)) + min(1, max(0, level - 11)) + min(1, max(0, level - 18))` counts starting at 1 and goes up at 4th, 12th and 19th, the levels of striking, greater striking and major striking runes. Useful for weapon-like damage dice on PC-style creatures, and for abilities that scale "as a weapon would".
 * `min(1, max(0, level - N + 1))` is 0 below level N and 1 from level N on. Add one for each level on a list to count any schedule, e.g. `1 +` steps at 4, 12 and 19 for the line above, as a general formula.

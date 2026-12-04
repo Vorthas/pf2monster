@@ -57,6 +57,8 @@ add_executable(pf2monster
     src/Widgets/EntryList.h
     src/Widgets/HazardEditor.cpp
     src/Widgets/HazardEditor.h
+    src/Widgets/HelpDialog.cpp
+    src/Widgets/HelpDialog.h
     src/Widgets/HomebrewEditor.cpp
     src/Widgets/HomebrewEditor.h
     src/Widgets/HomebrewEditors.cpp
@@ -139,6 +141,12 @@ qt_add_resources(pf2monster "pf2monster_data"
           "${CMAKE_SOURCE_DIR}/resources/traits.json" "${CMAKE_SOURCE_DIR}/resources/domains.json"
           "${CMAKE_SOURCE_DIR}/resources/recall-knowledge.json" "${CMAKE_SOURCE_DIR}/resources/ancestry-traits.json"
           "${CMAKE_SOURCE_DIR}/resources/credits.html" ${PF2MONSTER_RULES_FILES})
+
+# The homebrew docs, for the Help menu's reference windows (:/docs/...).
+qt_add_resources(pf2monster "pf2monster_docs"
+    PREFIX "/docs"
+    BASE "${CMAKE_SOURCE_DIR}/docs"
+    FILES "${CMAKE_SOURCE_DIR}/docs/CustomData.md")
 
 if(MSVC)
     target_compile_options(pf2monster PRIVATE /W4)

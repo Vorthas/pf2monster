@@ -4,6 +4,7 @@
 #include "Widgets/HomebrewEditor.h"
 
 #include "Model/Homebrew.h"
+#include "Widgets/HelpDialog.h"
 
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -18,6 +19,7 @@
 #include <QJsonDocument>
 #include <QLabel>
 #include <QListWidget>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -226,6 +228,19 @@ void HomebrewEditor::setUp(const QString &title)
         }
     }
     bottom->addWidget(folder_, 1);
+    if (hasTextHelp())
+    {
+        // The main window's Help menu can't be reached while this is open.
+        auto *help = new QPushButton(tr("&Help"));
+        auto *helpMenu = new QMenu(help);
+        helpMenu->addAction(HelpDialog::titleFor(HelpDialog::Topic::Placeholders), this,
+                            [] { HelpDialog::showTopic(HelpDialog::Topic::Placeholders); });
+        helpMenu->addAction(HelpDialog::titleFor(HelpDialog::Topic::Formulas), this,
+                            [] { HelpDialog::showTopic(HelpDialog::Topic::Formulas); });
+        help->setMenu(helpMenu);
+        help->setToolTip(tr("Placeholders and formulas for texts: windows to keep open while you work"));
+        bottom->addWidget(help);
+    }
     save_ = new QPushButton(tr("&Save"));
     auto *close = new QPushButton(tr("Close"));
     bottom->addWidget(save_);

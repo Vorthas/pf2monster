@@ -141,6 +141,7 @@ protected:
     QJsonObject mergeAdvanced(QJsonObject entry, const QJsonObject &advanced) const override;
     QStringList advancedProblems(const QJsonObject &advanced) const override;
     void entryChanged() override;
+    bool hasTextHelp() const override { return true; }
 
 private:
     // Whether the form can show this key's value (else it stays in the

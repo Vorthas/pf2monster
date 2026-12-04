@@ -87,6 +87,9 @@ protected:
     // Called after the form shows another entry or is edited (the
     // adjustment editor's preview).
     virtual void entryChanged() {}
+    // Whether its texts take placeholders and formulas: a Help button
+    // beside Save opens the Help menu's reference windows.
+    virtual bool hasTextHelp() const { return false; }
     // The entry as the form and the Advanced box describe it now (nullopt
     // if the Advanced box isn't valid JSON), and its name.
     std::optional<QJsonObject> currentEntry(QString *name = nullptr) const;
