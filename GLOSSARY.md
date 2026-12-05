@@ -95,6 +95,9 @@ The built-in **Adjustment** that makes a **Creature** mythic, with its own custo
 **Change**:
 One thing an **Adjustment or template** alters: HP, a resistance, a language, size, and so on.
 
+**Change line**:
+One line of text in the **Adjustment or template** editor that stands for a **Change**, such as `fire 10 when burnable`. It reads back to exactly the same **Change**.
+
 **Steps**:
 A value that depends on the **Level** before the **Change**: a list of level ranges, the first matching one wins.
 

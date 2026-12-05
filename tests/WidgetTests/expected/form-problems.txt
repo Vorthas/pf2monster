@@ -1,0 +1,47 @@
+== clean
+== no name
+  [to fix] Name: It needs a name (what the menu shows).
+== HP change unreadable
+  [to fix] HP change: HP change should be a number, like "15" or "-20", or steps by the creature's level before this change, like "5 | 6=10 | 12=15" (5 at first, 10 from level 6, 15 from level 12; the levels going up): abc
+== HP steps going down
+  [to fix] HP change: HP change should be a number, like "15" or "-20", or steps by the creature's level before this change, like "5 | 6=10 | 12=15" (5 at first, 10 from level 6, 15 from level 12; the levels going up): 5 | 12=10 | 6=15
+== Speed without an amount
+  [to fix] Other Speeds: These lines need a type and an amount, like "fly 30": fly
+== all raises Speeds
+  [worth checking] Other Speeds: "all 10": "all" can only lower its Speeds ("all -10"); it can't raise them.
+== all lowers Speeds
+== resistance without an amount
+== attribute unreadable
+  [to fix] Attributes: These lines need an attribute and a change, like "constitution +1", "intelligence = -4" or "intelligence -2 (min -4)": strong +1
+== ability DC unreadable
+  [to fix] Ability DCs: These lines need a change first, like "-2" or "+2 poison, spore": poison
+== skill benchmark unknown
+  [to fix] Skills: Each line should be a skill and a benchmark, like "stealth high" (extreme, high, moderate, low, terrible): stealth great
+== skill unknown
+  [to fix] Skills: Each line should be a skill and a benchmark, like "stealth high" (extreme, high, moderate, low, terrible): flying high
+== Lore without a benchmark
+  [to fix] Lore skills: Each line should be a Lore and a benchmark, like "Stonekin Lore high": Stonekin Lore
+== choice without a key
+  [to fix] (no label): A choice needs a key (what "Only when" names).
+== choice Only when names nothing
+  [worth checking] (no label): "b" (A's Only when) names no choice of this one; it would never be shown.
+== choice item with an unreadable |
+  [to fix] (no label): "Item | wings" (in k's Items): after "|" can follow a size, like "| size large" (tiny, small, medium, large, huge or gargantuan), growing, like "| grow 1" or "| grow 1 reach 5", traits, like "| traits holy", or Strike damage, like "| melee plus brood fever" or "| all plus 1d6 fire", each once.
+== ability without a name
+  [to fix] (no label): Each ability needs a name.
+== ability Only when names nothing
+  [worth checking] (no label): "missing" (X's Only when) names no choice of this one; it would never be made.
+== Strike Only when names nothing
+  [worth checking] (no label): "missing" (claw's Only when) names no choice of this one; it would never be made.
+== resistance when names nothing
+  [worth checking] Resistances: "heritage:none" (in "fire 5 when heritage:none") names no choice of this one; it would never be made.
+== when with ! and &
+  [worth checking] Weaknesses: "!a&b" (in "fire 5 when !a & b") names no choice of this one; it would never be made.
+== ability DC when names nothing
+  [worth checking] Ability DCs: "x" (in "+2 poison when x") names no choice of this one; it would never be made.
+== HP ability when names nothing
+  [worth checking] HP abilities: "x" (in "fast healing 5 when x") names no choice of this one; it would never be made.
+== remove immunities when names nothing
+  [worth checking] Remove immunities: "x" (in Remove immunities) names no choice of this one; it would never be made.
+== replace traits when names nothing
+  [worth checking] Replace traits: "x" (in Replace traits) names no choice of this one; it would never be made.

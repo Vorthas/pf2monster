@@ -13,6 +13,10 @@ function(pf2monster_model_test name)
     add_executable(${name} ${name}.cpp ${PF2MONSTER_MODEL_SOURCES})
     target_include_directories(${name} PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(${name} PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
+    # Where a test finds its fixtures and expected output, and the
+    # project's (the built-in files, the examples).
+    target_compile_definitions(${name} PRIVATE PF2MONSTER_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+                                               PF2MONSTER_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     qt_add_resources(${name} "${name}_data"
         PREFIX "/data"
         BASE "${CMAKE_SOURCE_DIR}/resources"
@@ -33,3 +37,5 @@ function(pf2monster_model_test name)
 endfunction()
 
 pf2monster_model_test(StatblockTextTests)
+pf2monster_model_test(HomebrewLoaderTests)
+pf2monster_model_test(ChangeLinesTests)

@@ -1,0 +1,11 @@
+{
+    "format": 1,
+    "kind": "adjustment",
+    "id": "all-raises-speeds",
+    "name": "All Raises Speeds",
+    "changes": {
+        "speeds": [
+            {"type": "all", "steps": [{"change": 10}]}
+        ]
+    }
+}

@@ -1,0 +1,37 @@
+{
+    "format": 1,
+    "kind": "template",
+    "id": "when-names-nothing",
+    "name": "When Names Nothing",
+    "dialog": "options",
+    "choices": [
+        {"key": "a", "type": "check", "label": "A"},
+        {"key": "b", "type": "check", "label": "B", "when": "missing-choice"}
+    ],
+    "changes": {
+        "resistances": [
+            {"type": "fire", "steps": [{"change": 5}], "when": "heritage:none"}
+        ],
+        "weaknesses": [
+            {"type": "cold", "steps": [{"change": 5}], "when": "!a&c"}
+        ],
+        "hpAbilities": [
+            {"type": "fast healing", "steps": [{"change": 5}], "when": "x"}
+        ],
+        "abilityDcs": [
+            {"change": 2, "match": "poison", "when": "x"}
+        ],
+        "removeImmunities": [
+            {"type": "fire", "when": "x"}
+        ],
+        "replaceOrAdd": {
+            "elf": {"to": "orc", "when": "x"}
+        }
+    },
+    "abilities": [
+        {"name": "Ability X", "type": "general", "description": "y", "when": "missing"}
+    ],
+    "strikes": [
+        {"name": "claw", "type": "melee", "when": "missing"}
+    ]
+}

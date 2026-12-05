@@ -136,6 +136,11 @@ the problem log, `pf2monster-homebrew.log`, which **Open Log** opens. It's
 written to your monster collection folder unless you choose another folder
 in Homebrew Folders..., and replaced each time homebrew loads with problems.
 
+An adjustment or template written by hand gets the same checks as one made in
+the editor: an "Only when" naming no choice, `"all"` raising Speeds, a choice
+without a key, an ability or Strike without a name, an unknown benchmark, HP
+steps that are never reached.
+
 Common problems:
 
 | Message | What to do |
@@ -146,6 +151,7 @@ Common problems:
 | "format": 1 is missing | Add `"format": 1,` as the first line inside the `{`. |
 | its id "x" is already used by ... | Give one of the two files another id. |
 | "hihg" isn't a benchmark for will | Use one of the benchmarks listed in the message. |
+| "heritage:x" (in "speeds") names no choice of this one; it would never be made | Its `"when"` names a choice key the file doesn't have: fix the spelling, or add the choice. |
 
 
 ## Writing files by hand

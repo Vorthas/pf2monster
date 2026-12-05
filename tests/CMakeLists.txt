@@ -7,3 +7,4 @@
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
 add_subdirectory(ModelTests)
+add_subdirectory(WidgetTests)

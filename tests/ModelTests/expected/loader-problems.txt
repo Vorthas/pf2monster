@@ -1,0 +1,29 @@
+== loaded
+  all-raises-speeds.json
+  clean.json
+  names-and-keys-missing.json
+  skills-and-steps.json
+  typos.json
+  when-names-nothing.json
+== problems
+  <homebrew>/adjustments/all-raises-speeds.json, line 7, column 9: "speeds": "all" can only lower its Speeds ("all -10"); it can't raise them.
+  <homebrew>/adjustments/names-and-keys-missing.json, line 7, column 5: A choice needs a key (what "Only when" names).
+  <homebrew>/adjustments/names-and-keys-missing.json, line 10, column 5: Each ability needs a name.
+  <homebrew>/adjustments/no-id.json: it needs an "id" (a short name without spaces, like "custom-stonekin"), so this file wasn't loaded
+  <homebrew>/adjustments/skills-and-steps.json, line 8, column 9: "great" for stealth (in "skillBenchmarks") isn't a benchmark; use extreme, high, moderate, low, terrible, primary or secondary.
+  <homebrew>/adjustments/skills-and-steps.json, line 9, column 9: "best" for Stonekin Lore (in "lores") isn't a benchmark; use extreme, high, moderate, low, terrible, primary, secondary or highest.
+  <homebrew>/adjustments/skills-and-steps.json, line 7, column 9: "hp": the step for levels up to 6 comes after the one for levels up to 12, so it's never used.
+  <homebrew>/adjustments/typos.json, line 6, column 5: "sorce" isn't a key the app knows, so it's ignored (did you mean "source"?)
+  <homebrew>/adjustments/typos.json, line 8, column 9: "speds" in "changes" isn't a key the app knows, so it's ignored (did you mean "speeds"?)
+  <homebrew>/adjustments/typos.json, line 13, column 27: "matches" in an "abilityDcs" entry isn't a key the app knows, so it's ignored (did you mean "match"?)
+  <homebrew>/adjustments/typos.json, line 16, column 30: "whenn" in a "removeImmunities" entry isn't a key the app knows, so it's ignored (did you mean "when"?)
+  <homebrew>/adjustments/typos.json, line 9, column 9: "strong" in "attributes" isn't an attribute (strength, dexterity, constitution, intelligence, wisdom or charisma), so it changes nothing
+  <homebrew>/adjustments/when-names-nothing.json, line 7, column 5: "missing-choice" (B's Only when) names no choice of this one; it would never be shown.
+  <homebrew>/adjustments/when-names-nothing.json, line 31, column 5: "missing" (Ability X's Only when) names no choice of this one; it would never be made.
+  <homebrew>/adjustments/when-names-nothing.json, line 34, column 5: "missing" (claw's Only when) names no choice of this one; it would never be made.
+  <homebrew>/adjustments/when-names-nothing.json, line 12, column 9: "heritage:none" (in "resistances") names no choice of this one; it would never be made.
+  <homebrew>/adjustments/when-names-nothing.json, line 15, column 9: "!a&c" (in "weaknesses") names no choice of this one; it would never be made.
+  <homebrew>/adjustments/when-names-nothing.json, line 18, column 9: "x" (in "hpAbilities") names no choice of this one; it would never be made.
+  <homebrew>/adjustments/when-names-nothing.json, line 21, column 9: "x" (in "abilityDcs") names no choice of this one; it would never be made.
+  <homebrew>/adjustments/when-names-nothing.json, line 27, column 9: "x" (in "replaceOrAdd") names no choice of this one; it would never be made.
+  <homebrew>/adjustments/when-names-nothing.json, line 24, column 9: "x" (in "removeImmunities") names no choice of this one; it would never be made.

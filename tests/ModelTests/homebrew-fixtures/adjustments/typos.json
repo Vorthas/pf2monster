@@ -1,0 +1,19 @@
+{
+    "format": 1,
+    "kind": "adjustment",
+    "id": "typos",
+    "name": "Typos",
+    "sorce": "a typo in a top key",
+    "changes": {
+        "speds": [{"type": "fly", "steps": [{"change": 30}]}],
+        "attributes": [
+            {"attribute": "strong", "change": 1}
+        ],
+        "abilityDcs": [
+            {"change": 2, "matches": "poison"}
+        ],
+        "removeImmunities": [
+            {"type": "fire", "whenn": "x"}
+        ]
+    }
+}

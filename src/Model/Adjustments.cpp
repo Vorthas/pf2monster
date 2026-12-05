@@ -4,6 +4,7 @@
 #include "Model/Adjustments.h"
 
 #include "Model/Benchmarks.h"
+#include "Model/ChangeLines.h"
 #include "Model/Homebrew.h"
 #include "Model/Mythic.h"
 #include "Model/Roadmaps.h"
@@ -622,6 +623,17 @@ namespace monster
                               QStringLiteral("in a choice item's \"changes\""));
                     checkChangeLists(path, text, item.toObject().value(QStringLiteral("changes")).toObject());
                 }
+            }
+            // What it means, checked as the editor checks it (the place is
+            // the key, which the line and column point at).
+            auto keyOf = [](const QString &key) {
+                return key.startsWith(QLatin1Char('/')) ? key.mid(1) : key;
+            };
+            const QList<ChangeProblem> meaning = changeProblems(
+                root, [&](const QString &key, int) { return QStringLiteral("\"%1\"").arg(keyOf(key)); });
+            for (const ChangeProblem &p : meaning)
+            {
+                problem(keyOf(p.key), p.message);
             }
             if (!usable)
             {

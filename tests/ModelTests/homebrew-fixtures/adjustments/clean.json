@@ -1,0 +1,19 @@
+{
+    "format": 1,
+    "kind": "adjustment",
+    "id": "clean",
+    "name": "Clean",
+    "dialog": "options",
+    "choices": [
+        {"key": "wings", "type": "check", "label": "Wings"}
+    ],
+    "changes": {
+        "speeds": [
+            {"type": "all", "steps": [{"change": -10}]},
+            {"type": "fly", "steps": [{"change": 30}], "when": "wings"}
+        ],
+        "resistances": [
+            {"type": "fire", "steps": [{"change": 5}], "when": "!wings"}
+        ]
+    }
+}

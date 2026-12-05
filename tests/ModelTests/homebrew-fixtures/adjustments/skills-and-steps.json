@@ -1,0 +1,14 @@
+{
+    "format": 1,
+    "kind": "adjustment",
+    "id": "skills-and-steps",
+    "name": "Skills And Steps",
+    "changes": {
+        "hp": [{"max": 12, "change": 10}, {"max": 6, "change": 15}, {"change": 20}],
+        "skillBenchmarks": {"stealth": "great", "flying": "high", "athletics": "primary"},
+        "lores": [
+            {"name": "Stonekin Lore", "benchmark": "best"},
+            {"name": "Cave Lore", "benchmark": "highest"}
+        ]
+    }
+}

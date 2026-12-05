@@ -1,0 +1,13 @@
+{
+    "format": 1,
+    "kind": "adjustment",
+    "id": "names-and-keys-missing",
+    "name": "Names And Keys Missing",
+    "dialog": "options",
+    "choices": [
+        {"type": "check", "label": "A choice without a key"}
+    ],
+    "abilities": [
+        {"type": "general", "description": "An ability without a name."}
+    ]
+}
