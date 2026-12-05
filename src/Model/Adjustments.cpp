@@ -9,7 +9,7 @@
 #include "Model/Roadmaps.h"
 #include "Model/TraitNotes.h"
 #include "Model/Monster.h"
-#include "Model/ScribeExport.h"
+#include "Model/StatblockText.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -37,19 +37,6 @@ namespace monster
         // nameAbilities() writes the name in.
         const QString kCallIt = QStringLiteral("\u0001callit\u0001");
         const QString kCallItCapital = QStringLiteral("\u0001CallIt\u0001");
-
-        // As % names it ("the experimental flame drake"; a proper name as it
-        // is), with every prefix: in the abilities' text.
-        // What {name} becomes for that spoken name: "the guard", or a proper
-        // name as it is.
-        QString callItFor(const QString &spoken)
-        {
-            if (spoken.isEmpty())
-            {
-                return QStringLiteral("the creature");
-            }
-            return spoken.at(0).isLower() ? QStringLiteral("the ") + spoken : spoken;
-        }
 
         void nameAbilities(Monster &m, const QString &baseName)
         {
@@ -1352,223 +1339,6 @@ namespace monster
             return value.toString() == item;
         }
 
-        // A statistic's number as the statblock and [hp] show it: the one
-        // typed, else (left empty) its benchmark hint (the user,
-        // 2026-11-15: {=hp / 10} on a monster whose HP is the hint).
-        std::optional<int> statNumber(const Monster &m, const QString &key)
-        {
-            const Stat *stat = m.findStat(key);
-            if (!stat)
-            {
-                return std::nullopt;
-            }
-            if (!stat->value.text().trimmed().isEmpty())
-            {
-                // "-1" keeps its sign; text with a number in it ("50
-                // (head)", as {halfHp} always read it) gives that number.
-                if (const std::optional<int> n = stat->value.number())
-                {
-                    return n;
-                }
-                return firstNumber(stat->value.text());
-            }
-            if (const Hint h = statHint(m, key); h.valid && h.value)
-            {
-                return *h.value;
-            }
-            return std::nullopt;
-        }
-
-        // A number from the level: "max(2, level)", "(level + 1) / 2". Integer
-        // arithmetic, rounded down; nullopt if it can't be read.
-        class Expression
-        {
-        public:
-            // `monster`: its statistics can be named ("hp / 3", "spelldc - 2",
-            // "10 + will").
-            Expression(const QString &text, int level, const Monster *monster = nullptr)
-                : text_(text), level_(level), monster_(monster)
-            {
-            }
-
-            std::optional<int> value()
-            {
-                const std::optional<int> v = sum();
-                skip();
-                return pos_ == text_.size() ? v : std::nullopt;
-            }
-
-        private:
-            void skip()
-            {
-                while (pos_ < text_.size() && text_[pos_].isSpace())
-                {
-                    ++pos_;
-                }
-            }
-
-            bool take(QChar c)
-            {
-                skip();
-                if (pos_ < text_.size() && text_[pos_] == c)
-                {
-                    ++pos_;
-                    return true;
-                }
-                return false;
-            }
-
-            // Deeper than any real formula; a file nesting brackets (or
-            // minus signs) further would otherwise exhaust the stack.
-            static constexpr int kMaxDepth = 32;
-
-            // Worked in 64 bits, so an int result too large to fit (an
-            // overflow, or INT_MIN / -1, which traps) reads as nullopt.
-            static std::optional<int> fits(qint64 v)
-            {
-                return v >= std::numeric_limits<int>::min() && v <= std::numeric_limits<int>::max()
-                           ? std::optional<int>(static_cast<int>(v))
-                           : std::nullopt;
-            }
-
-            static qint64 floorDiv(qint64 a, qint64 b)
-            {
-                const qint64 q = a / b;
-                return (a % b != 0 && ((a < 0) != (b < 0))) ? q - 1 : q;
-            }
-
-            std::optional<int> sum()
-            {
-                std::optional<int> v = product();
-                while (v)
-                {
-                    if (take(QLatin1Char('+')))
-                    {
-                        const std::optional<int> r = product();
-                        v = r ? fits(qint64(*v) + *r) : std::nullopt;
-                    }
-                    else if (take(QLatin1Char('-')))
-                    {
-                        const std::optional<int> r = product();
-                        v = r ? fits(qint64(*v) - *r) : std::nullopt;
-                    }
-                    else
-                    {
-                        break;
-                    }
-                }
-                return v;
-            }
-
-            std::optional<int> product()
-            {
-                std::optional<int> v = atom();
-                while (v)
-                {
-                    if (take(QLatin1Char('*')))
-                    {
-                        const std::optional<int> r = atom();
-                        v = r ? fits(qint64(*v) * *r) : std::nullopt;
-                    }
-                    else if (take(QLatin1Char('/')))
-                    {
-                        const std::optional<int> r = atom();
-                        v = r && *r != 0 ? fits(floorDiv(*v, *r)) : std::nullopt;
-                    }
-                    else
-                    {
-                        break;
-                    }
-                }
-                return v;
-            }
-
-            std::optional<int> atom()
-            {
-                if (depth_ >= kMaxDepth)
-                {
-                    return std::nullopt;
-                }
-                ++depth_;
-                const std::optional<int> v = operand();
-                --depth_;
-                return v;
-            }
-
-            std::optional<int> operand()
-            {
-                skip();
-                if (take(QLatin1Char('-')))
-                {
-                    const std::optional<int> v = atom();
-                    return v ? fits(-qint64(*v)) : std::nullopt;
-                }
-                if (take(QLatin1Char('(')))
-                {
-                    const std::optional<int> v = sum();
-                    return take(QLatin1Char(')')) ? v : std::nullopt;
-                }
-                const qsizetype start = pos_;
-                while (pos_ < text_.size() && text_[pos_].isLetterOrNumber())
-                {
-                    ++pos_;
-                }
-                const QString word = text_.mid(start, pos_ - start);
-                if (word.isEmpty())
-                {
-                    return std::nullopt;
-                }
-                if (word == QLatin1String("level"))
-                {
-                    return level_;
-                }
-                // The resistance table's ends for the level.
-                if (word == QLatin1String("resmin") || word == QLatin1String("resmax"))
-                {
-                    const Hint h = hint(Table::Resistance, level_);
-                    return word == QLatin1String("resmin") ? h.min : h.max;
-                }
-                if (word == QLatin1String("min") || word == QLatin1String("max"))
-                {
-                    if (!take(QLatin1Char('(')))
-                    {
-                        return std::nullopt;
-                    }
-                    const std::optional<int> a = sum();
-                    if (!a || !take(QLatin1Char(',')))
-                    {
-                        return std::nullopt;
-                    }
-                    const std::optional<int> b = sum();
-                    if (!b || !take(QLatin1Char(')')))
-                    {
-                        return std::nullopt;
-                    }
-                    return word == QLatin1String("min") ? std::min(*a, *b) : std::max(*a, *b);
-                }
-                bool ok = false;
-                const int n = word.toInt(&ok);
-                if (ok)
-                {
-                    return n;
-                }
-                if (monster_)
-                {
-                    if (monster_->findStat(word))
-                    {
-                        return statNumber(*monster_, word);
-                    }
-                }
-                return std::nullopt;
-            }
-
-            QString text_;
-            int level_;
-            const Monster *monster_ = nullptr;
-            qsizetype pos_ = 0;
-            int depth_ = 0;
-        };
-
         // A choice's text for {opt:key}: the picked items' labels ("A and
         // B", "A, B and C"), the chosen one's, or the typed text (else the
         // choice's default).
@@ -1605,132 +1375,6 @@ namespace monster
             return QString();
         }
 
-        // {opt:key} in a short text (a Strike's added damage, an immunity).
-        QString expandOptions(const Modifier &mod, const QJsonObject &options, const QString &text, int level)
-        {
-            static const QRegularExpression opt(QStringLiteral(R"(\{opt:([^{}]*)\})"));
-            QString out = text;
-            for (auto it = opt.globalMatch(text); it.hasNext();)
-            {
-                const QRegularExpressionMatch match = it.next();
-                const QString key = match.captured(1).section(QLatin1Char('|'), 0, 0);
-                out.replace(match.captured(0), choiceText(mod, options, key, level).toLower());
-            }
-            return out.trimmed();
-        }
-
-        // What an ability's text holds in braces, worked out (see
-        // Modifier::Ability).
-        struct TextContext
-        {
-            const Modifier *mod = nullptr;
-            const Monster *monster = nullptr; // for {statdc:...}
-            QJsonObject options;
-            int level = 0;
-            QString callIt, capital;
-            int halfHp = 0;
-            int abilityDc = 0;
-        };
-
-        // Its melee Strike with the highest attack, if any.
-        const Strike *bestMelee(const Monster &m)
-        {
-            const Strike *best = nullptr;
-            for (const Strike &s : m.strikes)
-            {
-                if (isMelee(s) &&
-                    (!best || s.attack.number().value_or(-99) > best->attack.number().value_or(-99)))
-                {
-                    best = &s;
-                }
-            }
-            return best;
-        }
-
-        // Its Strike of that name, else its best melee Strike.
-        const Strike *namedStrike(const Monster &m, const QString &name)
-        {
-            for (const Strike &s : m.strikes)
-            {
-                if (s.name.trimmed().compare(name, Qt::CaseInsensitive) == 0)
-                {
-                    return &s;
-                }
-            }
-            return bestMelee(m);
-        }
-
-        // The highest DC it lists (its abilities' text, its spell DCs), else
-        // the spell DC table's `benchmark` for its level (Divine Warden:
-        // "if the creature didn't have any listed DCs, use the moderate
-        // DC").
-        int ownDc(const Monster &m, int level, const QString &benchmark)
-        {
-            std::optional<int> best;
-            auto consider = [&](std::optional<int> dc) {
-                if (dc && (!best || *dc > *best))
-                {
-                    best = dc;
-                }
-            };
-            for (const Special &s : m.specials)
-            {
-                if (s.placeholder)
-                {
-                    continue;
-                }
-                static const QRegularExpression dc(QStringLiteral(R"(\bDC (\d+)\b(?!\s+flat))"));
-                for (auto it = dc.globalMatch(s.description); it.hasNext();)
-                {
-                    consider(it.next().captured(1).toInt());
-                }
-            }
-            if (const Stat *spellDc = m.findStat(QStringLiteral("spelldc")))
-            {
-                consider(spellDc->value.number());
-            }
-            for (const SpellList &list : m.morespells)
-            {
-                consider(list.spelldc.value.number());
-            }
-            return best.value_or(hint(Table::SpellDc, level, benchmark).value.value_or(0));
-        }
-
-        // The "tradition" choice, else its tradition trait, else one its
-        // abilities have (a dragon's Breath Weapon), else nothing.
-        QString traditionOf(const Monster &m, const QJsonObject &options)
-        {
-            const QString chosenOne = options.value(QStringLiteral("tradition")).toString();
-            if (!chosenOne.isEmpty() && chosenOne != QLatin1String("auto"))
-            {
-                return chosenOne;
-            }
-            auto find = [](const QString &traits) {
-                for (const QString &trait : splitList(traits).first)
-                {
-                    const QString t = trait.trimmed().toLower();
-                    if (t == QLatin1String("arcane") || t == QLatin1String("divine") ||
-                        t == QLatin1String("occult") || t == QLatin1String("primal"))
-                    {
-                        return t;
-                    }
-                }
-                return QString();
-            };
-            if (const QString own = find(m.traits); !own.isEmpty())
-            {
-                return own;
-            }
-            for (const Special &s : m.specials)
-            {
-                if (const QString t = find(s.traits); !s.placeholder && !t.isEmpty())
-                {
-                    return t;
-                }
-            }
-            return QString();
-        }
-
         // "death, , primal" -> "death, primal".
         QString withoutEmptyItems(const QString &list)
         {
@@ -1743,152 +1387,6 @@ namespace monster
                 }
             }
             return items.join(QStringLiteral(", "));
-        }
-
-        QString expandText(const QString &text, const TextContext &c)
-        {
-            static const QRegularExpression brace(QStringLiteral(R"(\{([^{}]*)\})"));
-            QString out;
-            qsizetype at = 0;
-            for (auto it = brace.globalMatch(text); it.hasNext();)
-            {
-                const QRegularExpressionMatch match = it.next();
-                out += QStringView(text).mid(at, match.capturedStart() - at);
-                at = match.capturedEnd();
-                const QString inner = match.captured(1);
-                QString made = match.captured(0); // unknown: kept as written
-                if (inner == QLatin1String("name"))
-                {
-                    made = c.callIt;
-                }
-                else if (inner == QLatin1String("Name"))
-                {
-                    made = c.capital;
-                }
-                else if (inner == QLatin1String("halfHp"))
-                {
-                    made = QString::number(c.halfHp);
-                }
-                else if (inner == QLatin1String("level"))
-                {
-                    made = QString::number(c.level);
-                }
-                else if (inner == QLatin1String("abilitydc"))
-                {
-                    made = QString::number(c.abilityDc);
-                }
-                else if (inner.startsWith(QLatin1Char('=')))
-                {
-                    if (const std::optional<int> v = Expression(inner.mid(1), c.level, c.monster).value())
-                    {
-                        made = QString::number(*v);
-                    }
-                }
-                else if (inner.startsWith(QLatin1String("dc:")))
-                {
-                    made = QString::number(levelDc(c.level, inner.mid(3)));
-                }
-                else if (inner.startsWith(QLatin1String("spelldc:")))
-                {
-                    if (const Hint h = hint(Table::SpellDc, c.level, inner.mid(8)); h.valid && h.value)
-                    {
-                        made = QString::number(*h.value);
-                    }
-                }
-                else if (inner.startsWith(QLatin1String("skill:")))
-                {
-                    if (const Hint h = hint(Table::Skill, c.level, inner.mid(6)); h.valid && h.value)
-                    {
-                        made = QStringLiteral("+") + QString::number(*h.value);
-                    }
-                }
-                else if (inner.startsWith(QLatin1String("spellattack:")))
-                {
-                    if (const Hint h = hint(Table::SpellAttack, c.level, inner.mid(12)); h.valid && h.value)
-                    {
-                        made = QStringLiteral("+") + QString::number(*h.value);
-                    }
-                }
-                else if (inner.startsWith(QLatin1String("area:")))
-                {
-                    // "11d6 (39)": the dice.
-                    made = hint(Table::AreaDamage, c.level, inner.mid(5)).text.section(QLatin1Char(' '), 0, 0);
-                }
-                else if (inner.startsWith(QLatin1String("strikeattack:")) && c.monster)
-                {
-                    // Its Strike of that name's attack, else its best melee
-                    // Strike's ("best").
-                    if (const Strike *strike = namedStrike(*c.monster, inner.mid(13)))
-                    {
-                        made = withSign(strike->attack.text().trimmed());
-                    }
-                }
-                else if (inner.startsWith(QLatin1String("owndc:")) && c.monster)
-                {
-                    made = QString::number(ownDc(*c.monster, c.level, inner.mid(6)));
-                }
-                else if (inner == QLatin1String("tradition") && c.monster)
-                {
-                    made = traditionOf(*c.monster, c.options);
-                }
-                else if (inner.startsWith(QLatin1String("strikedice:")) && c.monster)
-                {
-                    // The dice of its Strike of that name, else of its best
-                    // melee Strike ("1d8+9").
-                    static const QRegularExpression roll(
-                        QStringLiteral(R"(\d+d\d+(?:\s*[+-]\s*\d+(?!\s*d\d))?)"));
-                    if (const Strike *source = namedStrike(*c.monster, inner.mid(11)))
-                    {
-                        made = roll.match(source->damage).captured().remove(QLatin1Char(' '));
-                    }
-                }
-                else if (inner.startsWith(QLatin1String("statdc:")) && c.monster)
-                {
-                    // A save's or skill's DC: 10 + its modifier.
-                    if (const std::optional<int> n = statNumber(*c.monster, inner.mid(7)))
-                    {
-                        made = QString::number(10 + *n);
-                    }
-                }
-                else if (inner.startsWith(QLatin1String("opt:")) && c.mod)
-                {
-                    // "{opt:energy|lower}": in lower case.
-                    const QString key = inner.mid(4).section(QLatin1Char('|'), 0, 0);
-                    made = choiceText(*c.mod, c.options, key, c.level);
-                    if (inner.endsWith(QLatin1String("|lower")))
-                    {
-                        made = made.toLower();
-                    }
-                    else if (inner.endsWith(QLatin1String("|cap")) && !made.isEmpty())
-                    {
-                        made[0] = made[0].toUpper();
-                    }
-                }
-                else if (inner.startsWith(QLatin1String("steps|")))
-                {
-                    // "steps|first|5=at 5th|15=at 15th": the last one reached.
-                    const QStringList parts = inner.mid(6).split(QLatin1Char('|'));
-                    made = parts.value(0);
-                    for (qsizetype i = 1; i < parts.size(); ++i)
-                    {
-                        const qsizetype eq = parts[i].indexOf(QLatin1Char('='));
-                        bool ok = false;
-                        const int from = parts[i].left(eq).toInt(&ok);
-                        if (eq > 0 && ok && c.level >= from)
-                        {
-                            made = parts[i].mid(eq + 1);
-                        }
-                    }
-                }
-                out += made;
-            }
-            out += QStringView(text).mid(at);
-            // A step that gave nothing leaves no doubled spaces behind, and
-            // an empty choice no "()".
-            static const QRegularExpression spaces(QStringLiteral(R"(  +)"));
-            static const QRegularExpression emptyParens(QStringLiteral(R"(\s*\(\s*\))"));
-            out.remove(emptyParens);
-            return out.replace(spaces, QStringLiteral(" ")).trimmed();
         }
 
         // "plus 2d6 void" onto damage that has "plus 3d6 void" already:
@@ -2252,7 +1750,7 @@ namespace monster
 
         // Its abilities that `edit` matches, changed (see
         // Modifier::EditAbility).
-        void editAbilities(Monster &m, const Modifier::EditAbility &edit, const TextContext &context)
+        void editAbilities(Monster &m, const Modifier::EditAbility &edit, const PlaceholderContext &context)
         {
             // Its damage: "8d8 cold damage", and any joined to it ("and 8d8
             // void damage", "plus 2d6 fire damage").
@@ -2289,12 +1787,12 @@ namespace monster
                                         QStringLiteral(" It deals an additional %1.").arg(edit.addDamage);
                     }
                 }
-                const QString append = expandText(edit.append, context);
+                const QString append = expandPlaceholders(edit.append, context);
                 if (!append.isEmpty() && !s.description.contains(append))
                 {
                     s.description = s.description.trimmed() + QLatin1Char(' ') + append;
                 }
-                for (const QString &trait : withoutEmptyItems(expandText(edit.traits, context)).split(
+                for (const QString &trait : withoutEmptyItems(expandPlaceholders(edit.traits, context)).split(
                          QStringLiteral(", "), Qt::SkipEmptyParts))
                 {
                     if (findItem(splitList(s.traits).first, trait) < 0)
@@ -2303,29 +1801,6 @@ namespace monster
                     }
                 }
             }
-        }
-
-        // The highest DC in its abilities' text (flat checks aside), if any.
-        std::optional<int> highestAbilityDc(const Monster &m)
-        {
-            static const QRegularExpression dc(QStringLiteral(R"(\bDC (\d+)\b(?!\s+flat))"));
-            std::optional<int> highest;
-            for (const Special &s : m.specials)
-            {
-                if (s.placeholder)
-                {
-                    continue;
-                }
-                for (auto it = dc.globalMatch(s.description); it.hasNext();)
-                {
-                    const int n = it.next().captured(1).toInt();
-                    if (!highest || n > *highest)
-                    {
-                        highest = n;
-                    }
-                }
-            }
-            return highest;
         }
 
         // Skills raised to a benchmark of the level (see
@@ -2673,7 +2148,7 @@ namespace monster
                 for (auto it = formula.globalMatch(made.damageText); it.hasNext();)
                 {
                     const QRegularExpressionMatch match = it.next();
-                    if (const std::optional<int> v = Expression(match.captured(1), level).value())
+                    if (const std::optional<int> v = evaluateFormula(match.captured(1), level))
                     {
                         text.replace(match.captured(0), QString::number(*v));
                     }
@@ -2735,7 +2210,7 @@ namespace monster
         {
             if (!t.expr.isEmpty())
             {
-                return Expression(t.expr, level).value().value_or(0);
+                return evaluateFormula(t.expr, level).value_or(0);
             }
             return stepFor(t.steps, before);
         }
@@ -2770,7 +2245,7 @@ namespace monster
             // Index 0 is 10th rank, 9 is 1st, 10 the cantrips.
             const int index = spell.rank == QLatin1String("cantrip")
                                   ? kCantrips
-                                  : 10 - std::clamp(Expression(spell.rank, level).value().value_or(1), 1, 10);
+                                  : 10 - std::clamp(evaluateFormula(spell.rank, level).value_or(1), 1, 10);
             QString *ranks = nullptr;
             if (m.spelltype.trimmed().compare(spell.list, Qt::CaseInsensitive) == 0)
             {
@@ -2990,6 +2465,11 @@ namespace monster
             const Modifier &choicesOf = owner ? *owner : mod;
             QJsonObject options =
                 mod.dialog == QLatin1String("options") ? optionsWithDefaults(mod, stored) : stored;
+            // {opt:key} in its short texts: the choice's text with the
+            // options and level as they are then.
+            const ChoiceText choice = [&choicesOf, &options, &level](const QString &key) {
+                return choiceText(choicesOf, options, key, level);
+            };
             if (mod.dialog == QLatin1String("mythic"))
             {
                 applyMythic(m, options, level, name);
@@ -3115,7 +2595,7 @@ namespace monster
             }
             for (const QString &extra : mod.languageExtras)
             {
-                addLanguageExtra(m.languages, expandOptions(choicesOf, options, extra, level));
+                addLanguageExtra(m.languages, expandChoices(extra, choice));
             }
             for (const QString &trait : mod.removeTraits)
             {
@@ -3201,7 +2681,7 @@ namespace monster
             }
             for (const QString &listed : mod.items)
             {
-                const QString item = expandOptions(choicesOf, options, listed, level);
+                const QString item = expandChoices(listed, choice);
                 if (!item.isEmpty() && !m.items.contains(item, Qt::CaseInsensitive))
                 {
                     m.items = m.items.trimmed().isEmpty() ? item : m.items.trimmed() + QStringLiteral(", ") + item;
@@ -3218,7 +2698,7 @@ namespace monster
             {
                 // A typed list ("low-light vision, scent (imprecise) 30
                 // feet"): each one.
-                senses << splitList(expandOptions(choicesOf, options, listed, level)).first;
+                senses << splitList(expandChoices(listed, choice)).first;
             }
             for (const QString &sense : senses)
             {
@@ -3396,7 +2876,7 @@ namespace monster
             // an immunity it takes away.
             for (const Modifier::Typed &t : mod.removeImmunities)
             {
-                const QString type = expandOptions(choicesOf, options, t.type, level);
+                const QString type = expandChoices(t.type, choice);
                 if (type.isEmpty() || !chosen(options, t.when))
                 {
                     continue;
@@ -3412,7 +2892,7 @@ namespace monster
             }
             for (const QString &listed : mod.immunities)
             {
-                const QString immunity = expandOptions(choicesOf, options, listed, level);
+                const QString immunity = expandChoices(listed, choice);
                 if (immunity.isEmpty())
                 {
                     continue;
@@ -3516,7 +2996,7 @@ namespace monster
             for (const Modifier::MadeStrike &listed : mod.strikes)
             {
                 Modifier::MadeStrike made = listed;
-                made.extra = expandOptions(choicesOf, options, listed.extra, level);
+                made.extra = expandChoices(listed.extra, choice);
                 if (made.replace && chosen(options, made.when))
                 {
                     std::erase_if(m.strikes, [&](const Strike &s) {
@@ -3566,17 +3046,13 @@ namespace monster
             // After its Strikes, which their text can name ({strikedice:claw}).
             // Its name with every adjustment's prefix, filled in once they
             // are all applied (see nameAbilities()).
-            TextContext context;
-            context.mod = &choicesOf;
-            context.monster = &m;
-            context.options = options;
-            context.level = level;
-            context.callIt = kCallIt;
-            context.capital = kCallItCapital;
-            context.halfHp = statNumber(m, QStringLiteral("hp")).value_or(0) / 2;
             // Its other abilities' DCs (already raised by this one).
-            context.abilityDc = highestAbilityDc(m).value_or(
-                hint(Table::SpellDc, level, QStringLiteral("high")).value.value_or(0));
+            PlaceholderContext context = placeholderContext(m, level, kCallIt, kCallItCapital);
+            // Its choices as they are now.
+            context.choice = [&choicesOf, options, level](const QString &key) {
+                return choiceText(choicesOf, options, key, level);
+            };
+            context.chosenTradition = options.value(QStringLiteral("tradition")).toString();
             // Its Strikes, its own new ones included, gain traits and damage.
             for (Strike &strike : m.strikes)
             {
@@ -3598,7 +3074,7 @@ namespace monster
                     {
                         // {opt:...} in lower case, as before; then the rest
                         // ({steps|...}, {=...}) at its new level.
-                        const QString text = expandText(expandOptions(choicesOf, options, plus, level), context);
+                        const QString text = expandPlaceholders(expandChoices(plus, choice), context);
                         joinRider(strike.damage, text);
                     }
                 }
@@ -3606,7 +3082,7 @@ namespace monster
                 {
                     if (damageTypeOf(strike.damage) == type.trimmed().toLower())
                     {
-                        joinRider(strike.damage, expandText(expandOptions(choicesOf, options, plus, level), context));
+                        joinRider(strike.damage, expandPlaceholders(expandChoices(plus, choice), context));
                     }
                 }
             }
@@ -3625,7 +3101,7 @@ namespace monster
                 {
                     continue;
                 }
-                const QString abilityName = expandText(a.name, context);
+                const QString abilityName = expandPlaceholders(a.name, context);
                 // One it has already (its own Reactive Strike) isn't added again.
                 const bool has = std::any_of(m.specials.begin(), m.specials.end(), [&](const Special &s) {
                     return !s.placeholder && s.name.trimmed().compare(abilityName, Qt::CaseInsensitive) == 0;
@@ -3638,8 +3114,8 @@ namespace monster
                 made.name = abilityName;
                 made.type = a.type;
                 made.actions = a.actions;
-                made.traits = withoutEmptyItems(expandText(a.traits, context));
-                made.description = expandText(a.description, context);
+                made.traits = withoutEmptyItems(expandPlaceholders(a.traits, context));
+                made.description = expandPlaceholders(a.description, context);
                 made.generated = mod.id + QLatin1Char(':') + a.key;
                 placeGenerated(m, made);
             }
@@ -3688,187 +3164,6 @@ namespace monster
         }
         words << base;
         return words.join(QLatin1Char(' '));
-    }
-
-    QString expandPlaceholders(const Monster &monster, const QString &text, const QString &spoken)
-    {
-        if (!text.contains(QLatin1Char('{')))
-        {
-            return text;
-        }
-        TextContext context;
-        context.monster = &monster;
-        // The level shown (adjusted() puts the new level there).
-        context.level = monster.showlevel.number().value_or(monster.level.number().value_or(0));
-        context.callIt = callItFor(spoken);
-        context.capital = context.callIt.left(1).toUpper() + context.callIt.mid(1);
-        context.halfHp = statNumber(monster, QStringLiteral("hp")).value_or(0) / 2;
-        context.abilityDc = highestAbilityDc(monster).value_or(
-            hint(Table::SpellDc, context.level, QStringLiteral("high")).value.value_or(0));
-        return expandText(text, context);
-    }
-
-    QStringList placeholderProblems(const Monster &monster, const QString &text)
-    {
-        QStringList problems;
-        if (!text.contains(QLatin1Char('{')) && !text.contains(QLatin1Char('}')))
-        {
-            return problems;
-        }
-        const int level = monster.showlevel.number().value_or(monster.level.number().value_or(0));
-        static const QRegularExpression brace(QStringLiteral(R"(\{([^{}]*)\})"));
-        static const QStringList kDifficulties{QStringLiteral("incredibly easy"), QStringLiteral("very easy"),
-                                               QStringLiteral("easy"),            QStringLiteral("standard"),
-                                               QStringLiteral("hard"),            QStringLiteral("very hard"),
-                                               QStringLiteral("incredibly hard")};
-        auto benchmarkProblem = [&](const QString &token, Table table, const QString &benchmark) {
-            if (!hint(table, level, benchmark).valid)
-            {
-                problems << QStringLiteral("%1: \"%2\" isn't a benchmark for that table (extreme, high, "
-                                           "moderate, ...).")
-                                .arg(token, benchmark);
-            }
-        };
-        QString rest = text; // what's left once the placeholders are taken out
-        for (auto it = brace.globalMatch(text); it.hasNext();)
-        {
-            const QRegularExpressionMatch match = it.next();
-            const QString token = match.captured(0);
-            const QString inner = match.captured(1);
-            rest.replace(token, QString());
-            static const QSet<QString> kPlain{QStringLiteral("name"), QStringLiteral("Name"),
-                                              QStringLiteral("halfHp"), QStringLiteral("level"),
-                                              QStringLiteral("abilitydc"), QStringLiteral("tradition")};
-            if (kPlain.contains(inner))
-            {
-                continue;
-            }
-            if (inner.startsWith(QLatin1Char('=')))
-            {
-                const qsizetype open = inner.count(QLatin1Char('('));
-                const qsizetype close = inner.count(QLatin1Char(')'));
-                if (open != close)
-                {
-                    problems << QStringLiteral("%1: the parentheses don't match (%2 \"(\" and %3 \")\").")
-                                    .arg(token)
-                                    .arg(open)
-                                    .arg(close);
-                }
-                else if (!Expression(inner.mid(1), level, &monster).value())
-                {
-                    problems << QStringLiteral("%1: can't be worked out. A formula can use numbers, level, its "
-                                               "statistics (hp, spelldc, will, ...), + - * /, parentheses, "
-                                               "min(a, b) and max(a, b); check for a typo, a statistic it "
-                                               "doesn't have, or a division by 0.")
-                                    .arg(token);
-                }
-            }
-            else if (inner.startsWith(QLatin1String("dc:")))
-            {
-                if (!kDifficulties.contains(inner.mid(3).trimmed().toLower()))
-                {
-                    problems << QStringLiteral("%1: \"%2\" isn't a DC difficulty (%3).")
-                                    .arg(token, inner.mid(3), kDifficulties.join(QStringLiteral(", ")));
-                }
-            }
-            else if (inner.startsWith(QLatin1String("spelldc:")))
-            {
-                benchmarkProblem(token, Table::SpellDc, inner.mid(8));
-            }
-            else if (inner.startsWith(QLatin1String("owndc:")))
-            {
-                benchmarkProblem(token, Table::SpellDc, inner.mid(6));
-            }
-            else if (inner.startsWith(QLatin1String("skill:")))
-            {
-                benchmarkProblem(token, Table::Skill, inner.mid(6));
-            }
-            else if (inner.startsWith(QLatin1String("spellattack:")))
-            {
-                benchmarkProblem(token, Table::SpellAttack, inner.mid(12));
-            }
-            else if (inner.startsWith(QLatin1String("area:")))
-            {
-                if (hint(Table::AreaDamage, level, inner.mid(5)).text.isEmpty())
-                {
-                    problems << QStringLiteral("%1: \"%2\" isn't an area damage column (limited, unlimited).")
-                                    .arg(token, inner.mid(5));
-                }
-            }
-            else if (inner.startsWith(QLatin1String("strikeattack:")) ||
-                     inner.startsWith(QLatin1String("strikedice:")))
-            {
-                const QString strikeName = inner.section(QLatin1Char(':'), 1).trimmed();
-                const bool named = std::any_of(monster.strikes.begin(), monster.strikes.end(), [&](const Strike &s) {
-                    return s.name.trimmed().compare(strikeName, Qt::CaseInsensitive) == 0;
-                });
-                if (!bestMelee(monster))
-                {
-                    problems << QStringLiteral("%1: it has no melee Strike to take it from.").arg(token);
-                }
-                else if (!named && strikeName != QLatin1String("best"))
-                {
-                    problems << QStringLiteral("%1: it has no Strike called \"%2\", so its best melee "
-                                               "Strike's is used.")
-                                    .arg(token, strikeName);
-                }
-            }
-            else if (inner.startsWith(QLatin1String("statdc:")))
-            {
-                if (!statNumber(monster, inner.mid(7)))
-                {
-                    problems << QStringLiteral("%1: it has no number for \"%2\" (fortitude, reflex, will, "
-                                               "perception, a skill, ...).")
-                                    .arg(token, inner.mid(7));
-                }
-            }
-            else if (inner.startsWith(QLatin1String("opt:")))
-            {
-                problems << QStringLiteral("%1: only works in an adjustment's text (it names one of its "
-                                           "choices).")
-                                .arg(token);
-            }
-            else if (inner.startsWith(QLatin1String("steps|")))
-            {
-                static const QRegularExpression step(QStringLiteral(R"(^\d+=)"));
-                const QStringList parts = inner.mid(6).split(QLatin1Char('|'));
-                for (qsizetype i = 1; i < parts.size(); ++i)
-                {
-                    if (!step.match(parts[i]).hasMatch())
-                    {
-                        problems << QStringLiteral("%1: \"%2\" should be a level, \"=\" and its text "
-                                                   "(\"5=2d6\").")
-                                        .arg(token, parts[i]);
-                        break;
-                    }
-                }
-            }
-            else if (Expression(inner, level, &monster).value())
-            {
-                // A formula without its "=" ("{level / 2}"; the user,
-                // 2026-11-15).
-                problems << QStringLiteral("%1 isn't a placeholder the app knows. If it's a formula, it may "
-                                           "be missing an \"=\": {=%2}.")
-                                .arg(token, inner);
-            }
-            else if (inner.contains(QRegularExpression(QStringLiteral(R"([-+*/()])"))))
-            {
-                problems << QStringLiteral("%1 isn't a placeholder the app knows. If it's a formula, it "
-                                           "needs an \"=\" at the start ({=level / 2}).")
-                                .arg(token);
-            }
-            else
-            {
-                problems << QStringLiteral("%1 isn't a placeholder the app knows, so it shows as typed.").arg(token);
-            }
-        }
-        if (rest.contains(QLatin1Char('{')) || rest.contains(QLatin1Char('}')))
-        {
-            problems << QStringLiteral("A \"{\" or \"}\" without its partner: placeholders are written "
-                                       "{like this}.");
-        }
-        problems.removeDuplicates(); // the same formula used twice
-        return problems;
     }
 
     QJsonObject optionsWithDefaults(const Modifier &modifier, const QJsonObject &options)

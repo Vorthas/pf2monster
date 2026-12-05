@@ -63,35 +63,10 @@ namespace monster
             QString when;              // only when this choice is made
         };
 
-        // An ability it adds to the statblock. Its text can hold:
-        //   {name}, {Name}  what the creature is called ("the guard",
-        //                   "Sziskazha")
-        //   {halfHp}        half its Hit Points
-        //   {level}         its level after the change
-        //   {=expr}         a number from its level: + - * / (rounded
-        //                   down), parentheses, min(a, b), max(a, b);
-        //                   "{=max(2, level)}d6"
-        //   {steps|t|5=t|15=t}  the text of the last step its level reaches
-        //   {dc:hard}       GM Core's DC for its level at that difficulty
-        //   {spelldc:high}  the creature spell DC table at its level
-        //   {abilitydc}     the highest DC in its other abilities, else
-        //                   the high spell DC for its level
-        //   {opt:key}       a choice's text ({opt:feats}: "A and B");
-        //                   {opt:energy|lower} in lower case
-        //   {skill:high}    the skill table at its level ("+17")
-        //   {spellattack:high}, {area:limited}  those tables at its level
-        //   {statdc:will}   10 + its Will (any statistic)
-        //   {=...} can also name its statistics: {=hp / 3}, {=spelldc - 2}
-        //   {strikeattack:best}  its best melee Strike's attack ("+15");
-        //                   {strikeattack:claw} its claw's, else the best
-        //   {owndc:moderate}  the highest DC it lists (abilities, spells),
-        //                   else the spell DC table's for its level
-        //   {tradition}     the "tradition" choice, else its tradition
-        //                   trait (arcane, divine, occult, primal), else
-        //                   nothing
-        //   {opt:key|cap}   a choice's text with a capital first letter
-        //   {strikedice:claw}    the dice of its Strike of that name
-        //                   ("1d8+9"), else of its best melee Strike
+        // An ability it adds to the statblock. Its text can hold text
+        // placeholders ({Name}, {level}, {=level / 2}, {opt:key}, ...): see
+        // Model/StatblockText.h, and docs/CustomData.md ("Text
+        // placeholders") for the full list users read.
         // The traits and name can hold them too ("arcane,
         // {opt:energy|lower}", "Curse of the Were{opt:animal|lower}"); a
         // trait that comes out empty is left out.
@@ -482,21 +457,6 @@ namespace monster
     // adjustments with prefixInText off (Elite, Weak); a proper name
     // (capitalized, "Sziskazha") as typed.
     QString spokenName(const QString &adjustedName, const QString &baseName);
-
-    // The adjustments' text placeholders ({level}, {=level / 2},
-    // {dc:hard}, {Name}, ... see Modifier::Ability) worked out for a
-    // monster's own text, from its numbers as they are and its shown level
-    // (call it on the adjusted monster). `spoken` is spokenName()'s result. {opt:...} and
-    // unknown braces stay as typed.
-    QString expandPlaceholders(const Monster &monster, const QString &text, const QString &spoken);
-
-    // What's wrong with the placeholders in a monster's own text, one
-    // plain-language line each ("{=max(1,(level + 1 / 2)}: the
-    // parentheses don't match ..."): ones that can't be worked out, typos
-    // in benchmark names, statistics or Strikes it doesn't have, {opt:...}
-    // (adjustments only), unknown names and an unclosed brace. Empty when
-    // there's nothing to check. Pass the adjusted monster.
-    QStringList placeholderProblems(const Monster &monster, const QString &text);
 
     // The applied entry's choices with each one not made yet at its
     // default (an options dialog's adjustment).

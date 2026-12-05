@@ -5,6 +5,7 @@
 
 #include "Model/Adjustments.h"
 #include "Model/Benchmarks.h"
+#include "Model/StatblockText.h"
 #include "Widgets/EntryList.h"
 #include "Widgets/TagCompleter.h"
 

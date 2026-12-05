@@ -7,6 +7,7 @@
 #include "Model/Benchmarks.h"
 #include "Model/Monster.h"
 #include "Model/RecallKnowledge.h"
+#include "Model/StatblockText.h"
 
 #include <QHash>
 #include <QRegularExpression>
@@ -895,87 +896,6 @@ namespace monster
         }
     } // namespace
 
-    QString withSign(const QString &value)
-    {
-        const QString trimmed = value.trimmed();
-        bool ok = false;
-        const int number = trimmed.toInt(&ok);
-        if (!ok || trimmed.startsWith(QLatin1Char('+')) || trimmed.startsWith(QLatin1Char('-')))
-        {
-            return trimmed;
-        }
-        return number >= 0 ? QStringLiteral("+%1").arg(number) : QString::number(number);
-    }
-
-    QString expandReferences(const Monster &monster, const QString &text)
-    {
-        if (!text.contains(QLatin1Char('%')) && !text.contains(QLatin1Char('[')))
-        {
-            return text;
-        }
-        // The website's short names.
-        static const QHash<QString, QString> aliases{
-            {"dc", "spelldc"},     {"fort", "fortitude"},  {"ref", "reflex"},
-            {"str", "strength"},   {"dex", "dexterity"},   {"con", "constitution"},
-            {"int", "intelligence"}, {"wis", "wisdom"},    {"cha", "charisma"}};
-        // "\%", an escaped bracket ("\[ac]" stays as it is: markdown shows
-        // "[ac]"), "%", or a reference not followed by "(" (a markdown link).
-        static const QRegularExpression token(
-            QStringLiteral(R"(\\%|\\\[|%|\[([A-Za-z][A-Za-z ]*)\](?!\())"));
-
-        QString out;
-        qsizetype at = 0;
-        for (auto it = token.globalMatch(text); it.hasNext();)
-        {
-            const QRegularExpressionMatch match = it.next();
-            out += QStringView(text).mid(at, match.capturedStart() - at);
-            at = match.capturedEnd();
-            const QString found = match.captured();
-            if (found == QLatin1String("\\%"))
-            {
-                out += QLatin1Char('%');
-                continue;
-            }
-            if (found == QLatin1String("\\["))
-            {
-                out += found;
-                continue;
-            }
-            if (found == QLatin1String("%"))
-            {
-                out += monster.name;
-                continue;
-            }
-            QString key = match.captured(1).toLower().remove(QLatin1Char(' '));
-            key = aliases.value(key, key);
-            const Stat *stat = monster.findStat(key);
-            if (!stat)
-            {
-                out += found; // unknown: kept as typed
-                continue;
-            }
-            QString value = stat->value.text().trimmed();
-            if (value.isEmpty())
-            {
-                if (const Hint h = statHint(monster, key); h.valid && h.value)
-                {
-                    value = QString::number(*h.value);
-                }
-            }
-            // Bonuses with their sign, as the statblock shows them; AC, DCs
-            // and HP without.
-            const std::optional<Table> table = tableFor(key);
-            const bool withPlus = table && (*table == Table::Attribute || *table == Table::Perception ||
-                                            *table == Table::Skill || *table == Table::Save ||
-                                            *table == Table::SpellAttack);
-            const bool hazardDc = monster.isHazard() && key == QLatin1String("stealth") &&
-                                  !monster.hazard.complex;
-            out += withPlus && !hazardDc && !value.isEmpty() ? withSign(value) : value;
-        }
-        out += QStringView(text).mid(at);
-        return out;
-    }
-
     QString toScribe(const Monster &input, bool withoutLevel)
     {
         // The applied adjustments first, then the adjustments' brace
@@ -988,50 +908,14 @@ namespace monster
         // abilities say it. The braces go in the same fields.
         Monster m = adjusted(input);
         const QString spoken = spokenName(m.name, input.name);
-        auto forEachTextField = [](Monster &target, const auto &fn) {
-            fn(target.description);
-            fn(target.items);
-            fn(target.languages);
-            fn(target.constant);
-            for (QString &spells : target.spells)
-            {
-                fn(spells);
-            }
-            for (SpellList &list : target.morespells)
-            {
-                fn(list.constant);
-                for (QString &spells : list.spells)
-                {
-                    fn(spells);
-                }
-            }
-            for (Strike &strike : target.strikes)
-            {
-                fn(strike.name);
-            }
-            for (Special &special : target.specials)
-            {
-                fn(special.description);
-            }
-            if (target.isHazard())
-            {
-                for (QString *field : {&target.hazard.disable, &target.hazard.routine, &target.hazard.reset})
-                {
-                    fn(*field);
-                }
-            }
-        };
-        {
-            const Monster source = m; // its numbers before any text changes
-            forEachTextField(m, [&](QString &field) { field = expandPlaceholders(source, field, spoken); });
-        }
+        // In this order: the placeholders see the numbers with the level
+        // in them, the references the ones the statblock shows.
+        expandPlaceholdersInFields(m, spoken);
         if (withoutLevel)
         {
             takeOffLevel(m);
         }
-        Monster references = m;
-        references.name = spoken;
-        forEachTextField(m, [&references](QString &field) { field = expandReferences(references, field); });
+        expandReferencesInFields(m, spoken);
         if (m.isHazard())
         {
             // The description is in the statblock.

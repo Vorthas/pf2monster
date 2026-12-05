@@ -19,15 +19,4 @@ namespace monster
     // spell attacks, spell DCs, the DCs typed in its abilities (not flat
     // checks) and Recall Knowledge; nothing below level 1.
     QString toScribe(const Monster &monster, bool withoutLevel = false);
-
-    // The website's references in `text`: "[ac]", "[athletics]", "[dex]",
-    // "[dc]" ... become what the statblock shows for that statistic (its
-    // hint when the value is empty), "%" the monster's name. "\%" is a
-    // literal %; an unknown reference stays as typed. toScribe() applies it
-    // to the fields the website does: the description, ability
-    // descriptions, Strike names, spells, items and languages.
-    QString expandReferences(const Monster &monster, const QString &text);
-
-    // "+5" for 5, "-1" for -1; text that isn't a number is kept as is.
-    QString withSign(const QString &value);
 } // namespace monster

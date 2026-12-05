@@ -33,6 +33,8 @@ add_executable(pf2monster
     src/Model/Roadmaps.h
     src/Model/ScribeExport.cpp
     src/Model/ScribeExport.h
+    src/Model/StatblockText.cpp
+    src/Model/StatblockText.h
     src/Model/Tags.cpp
     src/Model/Tags.h
     src/Model/TraitNotes.cpp
@@ -152,4 +154,12 @@ if(MSVC)
     target_compile_options(pf2monster PRIVATE /W4)
 else()
     target_compile_options(pf2monster PRIVATE -Wall -Wextra)
+endif()
+
+# Tests, off by default so a normal build stays quick. Build and run them:
+#   ./build.sh -DPF2MONSTER_BUILD_TESTS=ON && ctest --test-dir build
+option(PF2MONSTER_BUILD_TESTS "Build the tests (run them with ctest)" OFF)
+if(PF2MONSTER_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
 endif()

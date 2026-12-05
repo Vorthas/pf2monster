@@ -552,9 +552,14 @@ placeholders as rows here and keep it the first table in this section. -->
 | `{opt:key}`                                  | A choice's text; `{opt:key\|lower}` in lower case, `{opt:key\|cap}` with a capital.                             |
 | `{tradition}`                                | Its magic tradition (arcane, divine, occult or primal), from a `"tradition"` choice or its traits.              |
 
-These also work in a monster's own text, typed in the form: its abilities,
-description, Strike names, spells, items and languages (and a hazard's
-Disable, Routine and Reset). There they use the monster's level as the
+These also work in a monster's own text, typed in the form: its abilities
+(name, traits and text), description, information, items, languages,
+Speeds, the notes after its statistics and saves, its immunities,
+resistances and weaknesses, its HP line (regeneration, Hardness, troop
+thresholds and HP parts), its Strikes' names, damage and traits, and its
+spells and rituals (and a hazard's Disable, Routine, Reset, routine traits
+and Broken Threshold). Its name, traits, numbers and Recall Knowledge keep
+what you typed. There they use the monster's level as the
 statblock shows it, so `{level}` goes up with Elite. `{opt:...}` only works
 in an adjustment. The form keeps what you typed, and so does the saved file;
 the statblock and its exports show the numbers. A placeholder that can't be

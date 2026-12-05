@@ -184,8 +184,8 @@ QString HelpDialog::markdownFor(Topic topic, const QString &customData)
     QString part;
     if (topic == Topic::Placeholders)
     {
-        lead = tr("Type these in a monster's text (its abilities, description, Strike names and damage, spells, "
-                  "items and languages) or in a homebrew adjustment or template. The statblock shows what they "
+        lead = tr("Type these in a monster's text (its abilities, description, notes, Speeds, HP line, Strikes, "
+                  "spells, items and languages) or in a homebrew adjustment or template. The statblock shows what they "
                   "work out to for the monster; the form and the saved file keep what you typed. `{opt:...}` "
                   "only works in an adjustment or template.");
         part = firstBlock(section(customData, QStringLiteral("### Text placeholders")), isTableLine, never);

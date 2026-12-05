@@ -8,6 +8,7 @@
 #include "Model/Mythic.h"
 #include "Model/RecallKnowledge.h"
 #include "Model/Roadmaps.h"
+#include "Model/StatblockText.h"
 #include "Model/TraitNotes.h"
 #include "Widgets/EntryList.h"
 #include "Widgets/TagCompleter.h"
