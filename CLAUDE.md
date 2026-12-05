@@ -5,6 +5,7 @@ Pathfinder 2e creature builder. Not started yet: **read
 `PF2eMonsterBuilderPlan.txt` first**; it holds the features, the decisions
 already made, the milestones (M1-M9 plus later items) and what to reuse.
 `PF2MonsterBuilderWebsite.png` is a screenshot of the website being copied.
+Reference files for Claude live in `.claude/references/` (e.g. `GLOSSARY.md`, the project's domain terms; it stands in for a root `GLOSSARY.md`): read what's relevant there.
 
 Names: application "Monster Builder for Pathfinder 2e", binary/CMake target
 `pf2monster`, repository `PF2MonsterBuilder`, this folder
