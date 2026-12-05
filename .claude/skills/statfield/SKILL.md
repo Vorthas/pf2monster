@@ -7,4 +7,4 @@ Add the field described in $ARGUMENTS to the monster statblock:
 2. Editor widget
 3. Render (Paizo style, lowercase inline labels)
 4. Save/load JSON + export
-5. Build, run test harnesses, report what needs manual testing in the app.
+5. Build, run `ctest --test-dir build` and `tools/harness/statblockdump/run.sh` (before/after diff), report what needs manual testing in the app.

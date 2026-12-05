@@ -1,9 +1,9 @@
 # Monster Builder for Pathfinder 2e (pf2monster)
 
 A native Qt6 / C++20 desktop version of https://monster.pf2.tools/, a
-Pathfinder 2e creature builder. Not started yet: **read
-`PF2eMonsterBuilderPlan.txt` first**; it holds the features, the decisions
-already made, the milestones (M1-M9 plus later items) and what to reuse.
+Pathfinder 2e creature builder. **Read `PF2eMonsterBuilderPlan.txt`
+first**: its STATUS board says what's done and open, then the rules by
+topic; the dated history is in `tools/PlanHistory.txt`.
 `PF2MonsterBuilderWebsite.png` is a screenshot of the website being copied.
 Reference files for Claude live in `.claude/references/` (e.g. `GLOSSARY.md`, the project's domain terms; it stands in for a root `GLOSSARY.md`): read what's relevant there.
 
@@ -17,7 +17,7 @@ source file starts with:
     // Copyright (C) 2026 Vorthas
 
 ## PF2e apps (pf2monster, pf2scribe)
-- C++/Qt. A new statblock field must be wired through model, editor, render, save/load and export. Build and run the test harnesses after changes.
+- C++/Qt. A new statblock field must be wired through model, editor, render, save/load and export. After changes, run the checks under "Testing approach".
 - Statblock text follows Paizo style: inline ability labels after HP are lowercase (e.g., 'hardness 10', 'regeneration 15').
 - When a user preference conflicts with AoN wording (e.g., Recall Knowledge, flat-check phrasing), ask rather than defaulting to AoN.
 - For larger features, write a phased plan first. After implementing, update the plan and history docs.
@@ -42,8 +42,8 @@ pf2scribe only if the user asks.
 - One feature at a time, each tested before the next. When given a task,
   they often want it planned first and clarifying questions asked before any
   code ("read through and ask me for clarification").
-- They keep a Todo list (in pf2scribe it's `tools/Todo.txt`; they rewrite
-  it between rounds, so re-read it each session). Notes for Claude go in
+- They keep a Todo list in `tools/Todo.txt`; they rewrite it between
+  rounds, so re-read it each session. Notes for Claude go in
   `tools/` (e.g. a measurement log), not in temporary folders.
 - The user writes README.md themselves: suggest lines, don't edit it.
 - Keep the app lightweight: a little extra memory for responsiveness is
@@ -59,10 +59,14 @@ pf2scribe only if the user asks.
   `XDG_CONFIG_HOME` pointing at a scratch folder and an organization name
   like "PF2eMonsterBuilderTest".
 - Don't add, remove or rearrange menus or options beyond what was asked.
-- Rules content they will supply when the work starts. Don't scrape it:
-  - Adjustments and templates (Elite, Weak, Mythic, Ghost, Lich, ...): ask
-    the user for each one's exact rules when M8 begins.
-  - Class roadmaps (later): ask the user; they will write the newer classes.
+- Rules content:
+  - Adjustments and templates: read each one's rules on Archives of Nethys,
+    ORC-licensed content only. Check the entry's source book; leave out OGL
+    entries (Book of the Dead, pre-remaster Bestiary templates; "negative" /
+    "positive" damage gives them away) until Paizo remasters them. Add each
+    new book's ORC attribution to resources/credits.html.
+  - Class road maps: the user's `Class Roadmaps.txt` is the source; when
+    they edit it, sync the matching resources/roadmaps JSON.
 
 ## Rules data and licensing
 
@@ -110,19 +114,17 @@ pf2scribe only if the user asks.
 
 ## Testing approach (worked well in pf2scribe)
 
-- Small offscreen harnesses (`QT_QPA_PLATFORM=offscreen`) linking the app's
-  sources, kept in a scratch folder.
+- Checks: `ctest --test-dir build` (Qt Test, `tests/ModelTests`; build/ has
+  `-DPF2MONSTER_BUILD_TESTS=ON`, and `tools/buildHook.sh` runs ctest after
+  each C++ edit, `tools/preCommit.sh` before each commit). Before/after
+  output: `tools/harness/statblockdump/run.sh <scratch> <label>` before and
+  after a change, then `diff -r`; templates:
+  `tools/harness/rimebound/run.sh <scratch>`, diffed against
+  `tools/baselines/`. New one-off harnesses: offscreen
+  (`QT_QPA_PLATFORM=offscreen`), in the scratch folder.
 - Before/after render checks: hash every page image and compare; for text
   changes also check all the text is present (pdftotext), since a pixel
   baseline can share a bug.
 - Run renders from the project root so `./fonts` loads.
 - Measure performance with real data (build time, time until shown, VmRSS /
   VmHWM from /proc/self/status) and log results with dates.
-
-## Before starting
-
-The user planned to download their monsters from monster.pf2.tools as JSON
-(a backup and test files for importing) and a few PNG/PDF exports from the
-site as visual references. Ask for them when M2 (statblock) and M6 (import)
-come up. `PF2MonsterBuilderWebsite.png` and other screenshots should be kept
-out of the repository (.gitignore) like pf2scribe does with root images.
