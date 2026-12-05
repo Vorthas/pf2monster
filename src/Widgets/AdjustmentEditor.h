@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Model/Catalogue.h"
 #include "Widgets/HomebrewEditor.h"
 
 #include <QHash>
@@ -117,7 +118,8 @@ class AdjustmentEditor : public HomebrewEditor
     Q_OBJECT
 
 public:
-    explicit AdjustmentEditor(QWidget *parent = nullptr);
+    // `catalogue`: the app's (MainWindow's, which outlives the dialog).
+    explicit AdjustmentEditor(const monster::Catalogue &catalogue, QWidget *parent = nullptr);
 
 signals:
     // The entry as it stands (empty when it can't be previewed).
@@ -144,6 +146,8 @@ protected:
     bool hasTextHelp() const override { return true; }
 
 private:
+    const monster::Catalogue &catalogue_;
+
     // Whether the form can show this key's value (else it stays in the
     // Advanced box and its field is disabled).
     static bool formShows(const QString &key, const QJsonValue &value, bool inChanges);

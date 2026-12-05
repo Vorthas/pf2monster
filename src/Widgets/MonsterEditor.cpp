@@ -225,7 +225,8 @@ namespace
 
 } // namespace
 
-MonsterEditor::MonsterEditor(QWidget *parent) : QWidget(parent)
+MonsterEditor::MonsterEditor(const monster::Catalogue &catalogue, QWidget *parent)
+    : QWidget(parent), catalogue_(catalogue)
 {
     // Three columns as on the website, each scrolling on its own; the
     // first is split with the corner widget below it.
@@ -335,7 +336,7 @@ MonsterEditor::MonsterEditor(QWidget *parent) : QWidget(parent)
             shown->setText(monster_->showlevel.text());
         });
         hintUpdaters_.push_back([this] {
-            const std::optional<int> level = monster::adjustedLevel(*monster_);
+            const std::optional<int> level = monster::adjustedLevel(*monster_, catalogue_);
             adjustedLevel_->setText(level ? tr("adjusted %1").arg(*level) : QString());
             adjustedLevel_->setVisible(level.has_value());
         });
@@ -1099,7 +1100,7 @@ void MonsterEditor::load()
         loader();
     }
     rebuildStrikes();
-    monster::syncGeneratedSpecials(*monster_);
+    monster::syncGeneratedSpecials(*monster_, catalogue_);
     rebuildSpecials();
     rebuildHpParts();
     rebuildLores();
@@ -1114,7 +1115,7 @@ void MonsterEditor::rebuildModifiers()
 {
     // The abilities the adjustments make can change with them (and with
     // the level).
-    if (monster::syncGeneratedSpecials(*monster_))
+    if (monster::syncGeneratedSpecials(*monster_, catalogue_))
     {
         rebuildSpecials();
     }
@@ -1124,7 +1125,7 @@ void MonsterEditor::rebuildModifiers()
         delete item;
     }
     const QStringList ids = monster::appliedModifiers(*monster_);
-    const QList<bool> inEffect = monster::modifiersInEffect(*monster_);
+    const QList<bool> inEffect = monster::modifiersInEffect(*monster_, catalogue_);
     // Changes the list once the click is over (the rebuild deletes the
     // button that was clicked).
     auto change = [this](std::function<void(monster::Monster &)> edit) {
@@ -1136,7 +1137,7 @@ void MonsterEditor::rebuildModifiers()
     };
     for (int i = 0; i < ids.size(); ++i)
     {
-        const monster::Modifier *modifier = monster::findModifier(ids[i]);
+        const monster::Modifier *modifier = catalogue_.find(ids[i]);
         auto *row = new QWidget;
         auto *layout = new QHBoxLayout(row);
         layout->setContentsMargins(0, 0, 0, 0);
@@ -1206,7 +1207,7 @@ void MonsterEditor::updateRecallWarning()
     // As the statblock shows it: a template can give it its type (Ghost:
     // undead).
     recallWarning_->setVisible(monster_ && monster_->recallKnowledge != QLatin1String("off") &&
-                               !monster::hasCreatureTypeTrait(monster::adjusted(*monster_)));
+                               !monster::hasCreatureTypeTrait(monster::adjusted(*monster_, catalogue_)));
 }
 
 void MonsterEditor::refreshHints()
@@ -1686,7 +1687,7 @@ QWidget *MonsterEditor::specialRow(int i)
     grid->setColumnStretch(3, 2);
     auto checkPlaceholders = [this, placeholderWarning](const QString &text) {
         const QStringList problems = text.contains(QLatin1Char('{')) || text.contains(QLatin1Char('}'))
-                                         ? monster::placeholderProblems(monster::adjusted(*monster_), text)
+                                         ? monster::placeholderProblems(monster::adjusted(*monster_, catalogue_), text)
                                          : QStringList();
         showPlaceholderProblems(placeholderWarning, problems);
     };
@@ -1722,7 +1723,7 @@ QWidget *MonsterEditor::specialRow(int i)
 QWidget *MonsterEditor::generatedRow(const monster::Special &place)
 {
     monster::Special shown = place;
-    for (const monster::Special &s : monster::adjusted(*monster_).specials)
+    for (const monster::Special &s : monster::adjusted(*monster_, catalogue_).specials)
     {
         if (s.generated == place.generated)
         {
@@ -1755,7 +1756,7 @@ QWidget *MonsterEditor::generatedRow(const monster::Special &place)
     {
         kind += tr(", listed under Mythic Power");
     }
-    const QString source = monster::generatedSource(place.generated);
+    const QString source = monster::generatedSource(place.generated, catalogue_);
     auto *title = new QLabel(tr("<b>%1</b> &nbsp;<i>%2, from %3</i>")
                                  .arg(shown.name.toHtmlEscaped(), kind.toHtmlEscaped(), source.toHtmlEscaped()));
     layout->addWidget(title);

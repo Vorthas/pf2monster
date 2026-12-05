@@ -1,0 +1,31 @@
+{
+    "name": "Test Skeleton",
+    "level": 0,
+    "size": "medium",
+    "type": "undead",
+    "traits": "mindless, skeleton, unholy",
+    "alignment": "",
+    "perception": {"benchmark": "moderate", "note": "darkvision", "value": ""},
+    "languages": "",
+    "acrobatics": {"benchmark": "moderate", "note": "", "value": ""},
+    "athletics": {"benchmark": "low", "note": "", "value": ""},
+    "strength": {"benchmark": "moderate", "note": "", "value": ""},
+    "dexterity": {"benchmark": "high", "note": "", "value": ""},
+    "constitution": {"benchmark": "moderate", "note": "", "value": ""},
+    "intelligence": {"benchmark": "terrible", "note": "", "value": "-5"},
+    "wisdom": {"benchmark": "moderate", "note": "", "value": ""},
+    "charisma": {"benchmark": "moderate", "note": "", "value": ""},
+    "ac": {"benchmark": "high", "note": "", "value": ""},
+    "fortitude": {"benchmark": "low", "note": "", "value": ""},
+    "reflex": {"benchmark": "high", "note": "", "value": ""},
+    "will": {"benchmark": "moderate", "note": "", "value": ""},
+    "hp": {"benchmark": "low", "note": "", "value": ""},
+    "immunity": {"benchmark": "moderate", "note": "", "value": "death effects, disease, mental, paralyzed, poison, unconscious"},
+    "resistance": {"benchmark": "moderate", "note": "", "value": "cold 5, electricity 5, fire 5, piercing 5, slashing 5"},
+    "weakness": {"benchmark": "moderate", "note": "", "value": "holy 5"},
+    "speed": "25 feet",
+    "strikes": [
+        {"name": "claw", "type": "Melee", "traits": "agile", "attack": 8, "damage": "1d6+2 slashing"}
+    ],
+    "specials": []
+}

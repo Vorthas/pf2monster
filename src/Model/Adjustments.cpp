@@ -4,7 +4,7 @@
 #include "Model/Adjustments.h"
 
 #include "Model/Benchmarks.h"
-#include "Model/ChangeLines.h"
+#include "Model/Catalogue.h"
 #include "Model/Homebrew.h"
 #include "Model/Mythic.h"
 #include "Model/Roadmaps.h"
@@ -39,9 +39,9 @@ namespace monster
         const QString kCallIt = QStringLiteral("\u0001callit\u0001");
         const QString kCallItCapital = QStringLiteral("\u0001CallIt\u0001");
 
-        void nameAbilities(Monster &m, const QString &baseName)
+        void nameAbilities(Monster &m, const QString &baseName, const Catalogue &catalogue)
         {
-            const QString callIt = callItFor(spokenName(m.name, baseName));
+            const QString callIt = callItFor(spokenName(m.name, baseName, catalogue));
             const QString capital = callIt.left(1).toUpper() + callIt.mid(1);
             for (Special &s : m.specials)
             {
@@ -365,7 +365,7 @@ namespace monster
 
         // An adjustment or template from its file's object (its kind already
         // checked).
-        Modifier readModifier(const QJsonObject &root)
+        Modifier readModifier(const QJsonObject &root, const std::vector<Domain> &domains)
         {
             Modifier m;
             m.kind = root.value(QStringLiteral("kind")).toString();
@@ -452,7 +452,7 @@ namespace monster
                     none.key = QString();
                     none.label = QStringLiteral("(none)");
                     choice.items.push_back(none);
-                    for (const Domain &d : domains())
+                    for (const Domain &d : domains)
                     {
                         Modifier::Choice::Item item;
                         item.key = d.key;
@@ -490,218 +490,6 @@ namespace monster
                 m.choices.push_back(choice);
             }
             return m;
-        }
-
-        // The keys an adjustment or template file can have, for telling the
-        // user about typos in homebrew (see checkKeys()).
-        const QSet<QString> kTopKeys{"format", "kind", "id", "name", "prefix", "prefixInText", "rules",
-                                     "dialog", "appliesTo", "group", "optional", "order", "source",
-                                     "license", "changes", "abilities", "strikes", "choices", "note"};
-        const QSet<QString> kChangeKeys{
-            "abilityDcs", "attributeMin", "attributeSet", "attributes", "bonus", "bonusSkip", "convertStrike", "derivedSpeeds",
-            "domainSpells", "editAbilities", "splitAreaDamage", "grow", "hp", "hpAbilities", "immunities", "innateSpells",
-            "items", "landSpeed", "landToFly", "languageExtras", "languages", "languagesAlways", "level", "livingType",
-            "lores", "newSkills", "rarity", "reach", "recallKnowledge", "removeImmunities", "removeLanguages", "removeLiving",
-            "removeTraits", "renameStrikes", "replaceOrAdd", "replaceTraits", "resistances", "saveNote", "senses",
-            "senseUpgrades", "size", "skillBenchmarks", "skillsToHighest", "speeds", "spellBonus",
-            "statChanges", "strikeDamage", "strikeDamageAdd", "strikeDie", "strikeTraits", "traits",
-            "weaknesses"};
-        const QSet<QString> kAbilityKeys{"key", "name", "type", "actions", "traits", "description", "when"};
-        const QSet<QString> kStrikeKeys{"key",   "name",       "type",  "traits",   "damageType",
-                                        "attack", "damage",    "when",  "from",     "damageText",
-                                        "extra", "fallback",   "reachPlus", "replace",
-                                        "die",   "mergeExtra", "fromType"};
-        const QSet<QString> kChoiceKeys{"key",  "type",    "label",    "note",      "placeholder",
-                                        "default", "when", "minLevel", "itemsFrom", "items"};
-        const QSet<QString> kItemKeys{"key", "label", "tip", "on", "minLevel", "changes"};
-        const QSet<QString> kAbilityDcsKeys{"change", "match", "when"};
-        const QSet<QString> kRemoveImmunityKeys{"type", "when"};
-        const QSet<QString> kAppliesToKeys{"min", "max", "traits"};
-        const QSet<QString> kAttributeKeys{"attribute", "set", "change", "min", "max"};
-
-        // The keys inside a "changes" object's lists that can be checked
-        // too: "abilityDcs" entries.
-        void checkChangeLists(const QString &path, const QString &text, const QJsonObject &changes)
-        {
-            for (const QJsonValue &v : changes.value(QStringLiteral("abilityDcs")).toArray())
-            {
-                checkKeys(path, text, v.toObject(), kAbilityDcsKeys, QStringLiteral("in an \"abilityDcs\" entry"));
-            }
-            for (const QJsonValue &v : changes.value(QStringLiteral("removeImmunities")).toArray())
-            {
-                if (v.isObject())
-                {
-                    checkKeys(path, text, v.toObject(), kRemoveImmunityKeys,
-                              QStringLiteral("in a \"removeImmunities\" entry"));
-                }
-            }
-        }
-
-        // A homebrew adjustment or template file checked for what the user
-        // might have got wrong; nullopt (with problems recorded) if it can't
-        // be used at all.
-        std::optional<Modifier> readHomebrewModifier(const QString &path)
-        {
-            QString text;
-            const std::optional<QJsonObject> read = readHomebrewJson(path, &text);
-            if (!read)
-            {
-                return std::nullopt;
-            }
-            const QJsonObject &root = *read;
-            auto problem = [&](const QString &key, const QString &message) {
-                const auto [line, column] = keyPosition(text, key);
-                addHomebrewProblem({path, line, column, message});
-            };
-            bool usable = true;
-            if (root.value(QStringLiteral("format")).toInt() != 1)
-            {
-                problem(QStringLiteral("format"), root.contains(QStringLiteral("format"))
-                                                      ? QStringLiteral("\"format\" should be 1")
-                                                      : QStringLiteral("\"format\": 1 is missing (add it as the first key)"));
-            }
-            const QString kind = root.value(QStringLiteral("kind")).toString();
-            if (kind != QLatin1String("adjustment") && kind != QLatin1String("template"))
-            {
-                problem(QStringLiteral("kind"),
-                        QStringLiteral("\"kind\" should be \"adjustment\" or \"template\", so this file wasn't loaded"));
-                usable = false;
-            }
-            const QString id = root.value(QStringLiteral("id")).toString().trimmed();
-            if (id.isEmpty())
-            {
-                problem(QStringLiteral("id"), QStringLiteral("it needs an \"id\" (a short name without spaces, "
-                                                            "like \"custom-stonekin\"), so this file wasn't loaded"));
-                usable = false;
-            }
-            else if (id.contains(QLatin1Char(':')))
-            {
-                problem(QStringLiteral("id"), QStringLiteral("its \"id\" can't contain a colon, so this file wasn't loaded"));
-                usable = false;
-            }
-            if (root.value(QStringLiteral("name")).toString().trimmed().isEmpty())
-            {
-                problem(QStringLiteral("name"), QStringLiteral("it needs a \"name\" (what the menu shows), so this "
-                                                              "file wasn't loaded"));
-                usable = false;
-            }
-            checkKeys(path, text, root, kTopKeys);
-            checkKeys(path, text, root.value(QStringLiteral("appliesTo")).toObject(), kAppliesToKeys,
-                      QStringLiteral("in \"appliesTo\""));
-            checkKeys(path, text, root.value(QStringLiteral("changes")).toObject(), kChangeKeys,
-                      QStringLiteral("in \"changes\""));
-            checkChangeLists(path, text, root.value(QStringLiteral("changes")).toObject());
-            for (const QJsonValue &v : root.value(QStringLiteral("changes")).toObject().value(QStringLiteral("attributes")).toArray())
-            {
-                const QJsonObject o = v.toObject();
-                checkKeys(path, text, o, kAttributeKeys, QStringLiteral("in an attribute change"));
-                const QString attribute = o.value(QStringLiteral("attribute")).toString().trimmed().toLower();
-                if (std::find(kAbilities.begin(), kAbilities.end(), attribute) == kAbilities.end())
-                {
-                    problem(QStringLiteral("attributes"),
-                            QStringLiteral("\"%1\" in \"attributes\" isn't an attribute (strength, dexterity, "
-                                           "constitution, intelligence, wisdom or charisma), so it changes nothing")
-                                .arg(o.value(QStringLiteral("attribute")).toString()));
-                }
-            }
-            for (const QJsonValue &v : root.value(QStringLiteral("abilities")).toArray())
-            {
-                checkKeys(path, text, v.toObject(), kAbilityKeys, QStringLiteral("in an ability"));
-            }
-            for (const QJsonValue &v : root.value(QStringLiteral("strikes")).toArray())
-            {
-                checkKeys(path, text, v.toObject(), kStrikeKeys, QStringLiteral("in a Strike"));
-            }
-            for (const QJsonValue &v : root.value(QStringLiteral("choices")).toArray())
-            {
-                const QJsonObject choice = v.toObject();
-                checkKeys(path, text, choice, kChoiceKeys, QStringLiteral("in a choice"));
-                for (const QJsonValue &item : choice.value(QStringLiteral("items")).toArray())
-                {
-                    checkKeys(path, text, item.toObject(), kItemKeys, QStringLiteral("in a choice's item"));
-                    checkKeys(path, text, item.toObject().value(QStringLiteral("changes")).toObject(), kChangeKeys,
-                              QStringLiteral("in a choice item's \"changes\""));
-                    checkChangeLists(path, text, item.toObject().value(QStringLiteral("changes")).toObject());
-                }
-            }
-            // What it means, checked as the editor checks it (the place is
-            // the key, which the line and column point at).
-            auto keyOf = [](const QString &key) {
-                return key.startsWith(QLatin1Char('/')) ? key.mid(1) : key;
-            };
-            const QList<ChangeProblem> meaning = changeProblems(
-                root, [&](const QString &key, int) { return QStringLiteral("\"%1\"").arg(keyOf(key)); });
-            for (const ChangeProblem &p : meaning)
-            {
-                problem(keyOf(p.key), p.message);
-            }
-            if (!usable)
-            {
-                return std::nullopt;
-            }
-            Modifier m = readModifier(root);
-            m.id = kHomebrewPrefix + id;
-            m.file = path;
-            return m;
-        }
-
-        std::vector<Modifier> load()
-        {
-            std::vector<std::pair<int, Modifier>> loaded;
-            const QDir dir(QStringLiteral(":/data/adjustments"));
-            for (const QString &name : dir.entryList({QStringLiteral("*.json")}, QDir::Files))
-            {
-                QFile file(dir.filePath(name));
-                if (!file.open(QIODevice::ReadOnly))
-                {
-                    continue;
-                }
-                const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
-                const QString kind = root.value(QStringLiteral("kind")).toString();
-                if (kind != QLatin1String("adjustment") && kind != QLatin1String("template"))
-                {
-                    qWarning("%s is not an adjustment or template", qPrintable(name));
-                    continue;
-                }
-                loaded.emplace_back(root.value(QStringLiteral("order")).toInt(1000), readModifier(root));
-            }
-            // Homebrew after the built-in ones, in folder order; an id
-            // already taken by an earlier homebrew file is reported.
-            QHash<QString, QString> taken;
-            for (const QString &path : homebrewFiles(QStringLiteral("adjustments")))
-            {
-                std::optional<Modifier> m = readHomebrewModifier(path);
-                if (!m)
-                {
-                    continue;
-                }
-                if (const auto it = taken.constFind(m->id); it != taken.constEnd())
-                {
-                    QFile file(path);
-                    QString text;
-                    if (file.open(QIODevice::ReadOnly))
-                    {
-                        text = QString::fromUtf8(file.readAll());
-                    }
-                    const auto [line, column] = keyPosition(text, QStringLiteral("id"));
-                    addHomebrewProblem({path, line, column,
-                                        QStringLiteral("its id \"%1\" is already used by %2, which was loaded "
-                                                       "instead; give this one another id")
-                                            .arg(m->id.mid(kHomebrewPrefix.size()), *it)});
-                    continue;
-                }
-                taken.insert(m->id, path);
-                // After the built-in ones of the same order.
-                loaded.emplace_back(m->order, std::move(*m));
-            }
-            std::stable_sort(loaded.begin(), loaded.end(),
-                             [](const auto &a, const auto &b) { return a.first < b.first; });
-            std::vector<Modifier> list;
-            for (auto &entry : loaded)
-            {
-                list.push_back(std::move(entry.second));
-            }
-            return list;
         }
 
         // The level the rules look at: the one the statblock shows.
@@ -1897,9 +1685,9 @@ namespace monster
         // Every ancestry trait it has (its creature type too) becomes `to`,
         // or `to` is added if it has none (Modifier::replaceOrAdd's "any
         // ancestry").
-        void replaceAncestry(Monster &m, const QString &to)
+        void replaceAncestry(Monster &m, const QString &to, const Catalogue &catalogue)
         {
-            const QSet<QString> ancestries = ancestryTraits();
+            const QSet<QString> ancestries = catalogue.ancestryTraits();
             const QString key = to.trimmed().toLower();
             bool has = m.type.trimmed().compare(to, Qt::CaseInsensitive) == 0;
             if (!has && ancestries.contains(m.type.trimmed().toLower()))
@@ -2230,9 +2018,9 @@ namespace monster
         // The traits of a life as a living creature (Monster Core's "such as
         // human and humanoid"): those and the ancestries, but not skeleton
         // (an ancestry, and the trait of undead skeletons).
-        QSet<QString> livingTraits()
+        QSet<QString> livingTraits(const Catalogue &catalogue)
         {
-            QSet<QString> set = ancestryTraits();
+            QSet<QString> set = catalogue.ancestryTraits();
             set.remove(QStringLiteral("skeleton"));
             set.insert(QStringLiteral("humanoid"));
             return set;
@@ -2355,13 +2143,14 @@ namespace monster
         }
 
         // Domain spells for the chosen domains (see Modifier::DomainSpells).
-        void addDomainSpells(Monster &m, const Modifier::DomainSpells &d, const QJsonObject &options, int level)
+        void addDomainSpells(Monster &m, const Modifier::DomainSpells &d, const QJsonObject &options, int level,
+                             const Catalogue &catalogue)
         {
             QStringList spells;
             for (const QString &key : d.choices)
             {
                 const QString chosenOne = options.value(key).toString();
-                for (const Domain &domain : domains())
+                for (const Domain &domain : catalogue.domains())
                 {
                     if (!chosenOne.isEmpty() && domain.key == chosenOne)
                     {
@@ -2459,11 +2248,11 @@ namespace monster
 
         // Whether any of the applied ones is only for some creatures (then
         // knowing which are in effect means applying them).
-        bool anyTraitLimited(const Monster &monster)
+        bool anyTraitLimited(const Monster &monster, const Catalogue &catalogue)
         {
             const QStringList ids = appliedModifiers(monster);
-            return std::any_of(ids.begin(), ids.end(), [](const QString &id) {
-                const Modifier *mod = findModifier(id);
+            return std::any_of(ids.begin(), ids.end(), [&](const QString &id) {
+                const Modifier *mod = catalogue.find(id);
                 return mod && !mod->onlyTraits.isEmpty();
             });
         }
@@ -2472,7 +2261,7 @@ namespace monster
         // `owner`: for the changes of a choice, the adjustment whose choices
         // they are (for {opt:...}).
         void apply(Monster &m, const Modifier &mod, const QJsonObject &stored, int &level,
-                   const QString &name, const Modifier *owner = nullptr)
+                   const QString &name, const Catalogue &catalogue, const Modifier *owner = nullptr)
         {
             const Modifier &choicesOf = owner ? *owner : mod;
             QJsonObject options =
@@ -2631,7 +2420,7 @@ namespace monster
                 }
                 if (from.compare(kAnyAncestry, Qt::CaseInsensitive) == 0)
                 {
-                    replaceAncestry(m, to);
+                    replaceAncestry(m, to, catalogue);
                 }
                 else
                 {
@@ -2640,7 +2429,7 @@ namespace monster
             }
             if (mod.removeLiving)
             {
-                const QSet<QString> living = livingTraits();
+                const QSet<QString> living = livingTraits(catalogue);
                 auto [items, rest] = splitList(m.traits);
                 items.removeIf([&](const QString &t) { return living.contains(t.trimmed().toLower()); });
                 m.traits = joinList(items, rest);
@@ -3053,7 +2842,7 @@ namespace monster
             }
             if (mod.domainSpells)
             {
-                addDomainSpells(m, *mod.domainSpells, options, level);
+                addDomainSpells(m, *mod.domainSpells, options, level, catalogue);
             }
             // After its Strikes, which their text can name ({strikedice:claw}).
             // Its name with every adjustment's prefix, filled in once they
@@ -3144,14 +2933,14 @@ namespace monster
                     if (item.changes && chosen(options, choice.key + QLatin1Char(':') + item.key))
                     {
                         int same = level;
-                        apply(m, *item.changes, options, same, name, &mod);
+                        apply(m, *item.changes, options, same, name, catalogue, &mod);
                     }
                 }
             }
         }
     } // namespace
 
-    QString spokenName(const QString &adjustedName, const QString &baseName)
+    QString spokenName(const QString &adjustedName, const QString &baseName, const Catalogue &catalogue)
     {
         const QString base = baseName.trimmed();
         if (base.isEmpty() || !base.at(0).isLower())
@@ -3165,8 +2954,9 @@ namespace monster
         }
         // The prefixes, less those left out of the text.
         QStringList words = full.left(full.size() - base.size()).split(QLatin1Char(' '), Qt::SkipEmptyParts);
-        words.removeIf([](const QString &word) {
-            return std::any_of(modifiers().begin(), modifiers().end(), [&](const Modifier &m) {
+        words.removeIf([&](const QString &word) {
+            const std::vector<Modifier> &all = catalogue.modifiers();
+            return std::any_of(all.begin(), all.end(), [&](const Modifier &m) {
                 return !m.prefixInText && m.prefix.compare(word, Qt::CaseInsensitive) == 0;
             });
         });
@@ -3217,153 +3007,11 @@ namespace monster
         return result;
     }
 
-    namespace
-    {
-        // The built-in domains and the homebrew ones (see domains()).
-        std::vector<Domain> loadDomains()
-        {
-            std::vector<Domain> made;
-            QFile file(QStringLiteral(":/data/domains.json"));
-            if (file.open(QIODevice::ReadOnly))
-            {
-                const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
-                for (const QJsonValue &v : root.value(QStringLiteral("domains")).toArray())
-                {
-                    const QJsonObject o = v.toObject();
-                    const QString name = o.value(QStringLiteral("name")).toString();
-                    made.push_back({name, o.value(QStringLiteral("spell")).toString(),
-                                    o.value(QStringLiteral("advanced")).toString(), name.toLower(), QString()});
-                }
-            }
-            else
-            {
-                qWarning("domains.json is missing from the resources");
-            }
-            static const QSet<QString> topKeys{"format", "domains", "source", "license", "note"};
-            static const QSet<QString> domainKeys{"name", "spell", "advanced", "source"};
-            QHash<QString, QString> taken; // homebrew key -> its file
-            for (const QString &path : homebrewFiles(QStringLiteral("domains")))
-            {
-                QString text;
-                const std::optional<QJsonObject> root = readHomebrewJson(path, &text);
-                if (!root)
-                {
-                    continue;
-                }
-                if (root->value(QStringLiteral("format")).toInt() != 1)
-                {
-                    const auto [line, column] = keyPosition(text, QStringLiteral("format"));
-                    addHomebrewProblem({path, line, column, QStringLiteral("\"format\": 1 is missing (add it as the first key)")});
-                }
-                checkKeys(path, text, *root, topKeys);
-                qsizetype from = 0;
-                for (const QJsonValue &v : root->value(QStringLiteral("domains")).toArray())
-                {
-                    const QJsonObject o = v.toObject();
-                    const QString name = o.value(QStringLiteral("name")).toString().trimmed();
-                    // Where this domain is in the file, for its problems.
-                    const auto [line, column] = keyPosition(text, QStringLiteral("name"), from);
-                    if (const qsizetype at = text.indexOf(QStringLiteral("\"name\""), from); at >= 0)
-                    {
-                        from = at + 1;
-                    }
-                    checkKeys(path, text, o, domainKeys, QStringLiteral("in a domain"));
-                    QStringList missing;
-                    for (const char *key : {"name", "spell", "advanced"})
-                    {
-                        if (o.value(QLatin1String(key)).toString().trimmed().isEmpty())
-                        {
-                            missing << QStringLiteral("\"%1\"").arg(QLatin1String(key));
-                        }
-                    }
-                    if (!missing.isEmpty())
-                    {
-                        addHomebrewProblem({path, line, column,
-                                            QStringLiteral("a domain is missing %1, so it wasn't loaded")
-                                                .arg(missing.join(QStringLiteral(" and ")))});
-                        continue;
-                    }
-                    const QString key = kHomebrewPrefix + name.toLower();
-                    if (const auto it = taken.constFind(key); it != taken.constEnd())
-                    {
-                        addHomebrewProblem({path, line, column,
-                                            QStringLiteral("the domain \"%1\" is already in %2, which was loaded "
-                                                           "instead; give this one another name")
-                                                .arg(name, *it)});
-                        continue;
-                    }
-                    taken.insert(key, path);
-                    // As typed: a proper name keeps its capitals ("Eye of the Storm").
-                    made.push_back({name, o.value(QStringLiteral("spell")).toString().trimmed(),
-                                    o.value(QStringLiteral("advanced")).toString().trimmed(), key, path});
-                }
-            }
-            // Homebrew ones among the built-in ones, alphabetically (one
-            // named like a built-in one right after it).
-            std::stable_sort(made.begin(), made.end(), [](const Domain &a, const Domain &b) {
-                return a.name.compare(b.name, Qt::CaseInsensitive) < 0;
-            });
-            return made;
-        }
-
-        // Loaded on first use, or by reloadHomebrew() (once, not twice).
-        std::optional<std::vector<Domain>> &domainStore()
-        {
-            static std::optional<std::vector<Domain>> list;
-            return list;
-        }
-
-        std::vector<Domain> &loadedDomains()
-        {
-            if (!domainStore())
-            {
-                domainStore() = loadDomains();
-            }
-            return *domainStore();
-        }
-    } // namespace
-
-    const std::vector<Domain> &domains()
-    {
-        return loadedDomains();
-    }
-
-    namespace
-    {
-        std::optional<std::vector<Modifier>> &modifierStore()
-        {
-            static std::optional<std::vector<Modifier>> list;
-            return list;
-        }
-
-        std::vector<Modifier> &loadedModifiers()
-        {
-            if (!modifierStore())
-            {
-                modifierStore() = load();
-            }
-            return *modifierStore();
-        }
-    } // namespace
-
-    const std::vector<Modifier> &modifiers()
-    {
-        return loadedModifiers();
-    }
-
-    void reloadModifiers()
-    {
-        modifierStore() = load();
-    }
-
     void reloadHomebrew()
     {
         clearHomebrewProblems();
-        // Domains before the modifiers, whose domain choices list them.
-        domainStore() = loadDomains();
         reloadTraitNotes();
         reloadRoadmaps();
-        modifierStore() = load();
     }
 
     QString shownName(const Modifier &modifier)
@@ -3372,44 +3020,18 @@ namespace monster
                                        : QCoreApplication::translate("monster", "%1 (homebrew)").arg(modifier.name);
     }
 
-    QString generatedSource(const QString &generatedKey)
+    QString generatedSource(const QString &generatedKey, const Catalogue &catalogue)
     {
         // "amphibious:drag-along", "homebrew:custom-stonekin:drag-along"; Mythic's
         // keys have no prefix.
         const qsizetype colon = generatedKey.lastIndexOf(QLatin1Char(':'));
-        const Modifier *m = findModifier(colon < 0 ? QStringLiteral("mythic") : generatedKey.left(colon));
+        const Modifier *m = catalogue.find(colon < 0 ? QStringLiteral("mythic") : generatedKey.left(colon));
         return m ? m->name : generatedKey.left(colon);
     }
 
-    namespace
+    Modifier modifierFromJson(const QJsonObject &root, const std::vector<Domain> &domains)
     {
-        std::optional<Modifier> &previewModifier()
-        {
-            static std::optional<Modifier> preview;
-            return preview;
-        }
-    } // namespace
-
-    Modifier modifierFromJson(const QJsonObject &root, const QString &id)
-    {
-        Modifier m = readModifier(root);
-        m.id = id;
-        return m;
-    }
-
-    void setPreviewModifier(const std::optional<Modifier> &modifier)
-    {
-        previewModifier() = modifier;
-    }
-
-    const QSet<QString> &modifierTopKeys()
-    {
-        return kTopKeys;
-    }
-
-    const QSet<QString> &modifierChangeKeys()
-    {
-        return kChangeKeys;
+        return readModifier(root, domains);
     }
 
     QString groupPath(const QString &group)
@@ -3425,64 +3047,6 @@ namespace monster
         return parts.join(QLatin1Char('/'));
     }
 
-    QSet<QString> ancestryTraits()
-    {
-        static const QSet<QString> builtIn = [] {
-            QSet<QString> set;
-            QFile file(QStringLiteral(":/data/ancestry-traits.json"));
-            if (file.open(QIODevice::ReadOnly))
-            {
-                for (const QJsonValue &v : QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("traits")).toArray())
-                {
-                    set.insert(v.toString().toLower());
-                }
-            }
-            return set;
-        }();
-        QSet<QString> set = builtIn;
-        for (const HomebrewTrait &trait : homebrewTraits())
-        {
-            if (trait.ancestry)
-            {
-                set.insert(trait.key);
-            }
-        }
-        auto given = [&](const Modifier &m) {
-            for (const auto &[from, to, when] : m.replaceOrAdd)
-            {
-                if (from.compare(kAnyAncestry, Qt::CaseInsensitive) == 0 && !to.trimmed().isEmpty())
-                {
-                    set.insert(to.trimmed().toLower());
-                }
-            }
-        };
-        for (const Modifier &m : modifiers())
-        {
-            given(m);
-        }
-        if (previewModifier())
-        {
-            given(*previewModifier());
-        }
-        return set;
-    }
-
-    const Modifier *findModifier(const QString &id)
-    {
-        if (previewModifier() && id == kPreviewModifierId)
-        {
-            return &*previewModifier();
-        }
-        for (const Modifier &m : modifiers())
-        {
-            if (m.id == id)
-            {
-                return &m;
-            }
-        }
-        return nullptr;
-    }
-
     QStringList appliedModifiers(const Monster &monster)
     {
         QStringList ids;
@@ -3493,12 +3057,12 @@ namespace monster
         return ids;
     }
 
-    void setAppliedModifiers(Monster &monster, const QStringList &ids)
+    void setAppliedModifiers(Monster &monster, const QStringList &ids, const Catalogue &catalogue)
     {
         monster.own.remove(kModifiersKey);
         for (const QString &id : ids)
         {
-            addAppliedModifier(monster, id);
+            addAppliedModifier(monster, id, catalogue);
         }
     }
 
@@ -3512,10 +3076,10 @@ namespace monster
             .toObject();
     }
 
-    void addAppliedModifier(Monster &monster, const QString &id, const QJsonObject &options)
+    void addAppliedModifier(Monster &monster, const QString &id, const Catalogue &catalogue, const QJsonObject &options)
     {
         QJsonArray list = monster.own.value(kModifiersKey).toArray();
-        const Modifier *m = findModifier(id);
+        const Modifier *m = catalogue.find(id);
         QJsonObject entry{{QStringLiteral("id"), id},
                           {QStringLiteral("kind"), m ? m->kind : QStringLiteral("adjustment")}};
         if (!options.isEmpty())
@@ -3591,7 +3155,8 @@ namespace monster
         // The first `count` applied ones worked in, as adjustedUpTo()
         // describes; `inEffect` (if given) gets whether each changed
         // anything.
-        Monster applyModifiers(const Monster &monster, int count, int *levelOut, QList<bool> *inEffect)
+        Monster applyModifiers(const Monster &monster, const Catalogue &catalogue, int count, int *levelOut,
+                               QList<bool> *inEffect)
         {
             Monster m = monster;
             bool filled = false;
@@ -3599,7 +3164,7 @@ namespace monster
             const QStringList ids = appliedModifiers(monster);
             for (int i = 0; i < std::min<int>(count, ids.size()); ++i)
             {
-                const Modifier *mod = findModifier(ids[i]);
+                const Modifier *mod = catalogue.find(ids[i]);
                 const bool applies = mod && appliesAt(*mod, level, m);
                 if (inEffect)
                 {
@@ -3614,11 +3179,11 @@ namespace monster
                     fillHints(m);
                     filled = true;
                 }
-                apply(m, *mod, modifierOptions(monster, i), level, monster.name);
+                apply(m, *mod, modifierOptions(monster, i), level, monster.name, catalogue);
             }
             if (filled)
             {
-                nameAbilities(m, monster.name);
+                nameAbilities(m, monster.name, catalogue);
                 fillNoteBonuses(m);
                 // Shown as the display level; the level the benchmarks are
                 // built for stays, so nothing else follows the new level's
@@ -3635,21 +3200,21 @@ namespace monster
         }
     } // namespace
 
-    QList<bool> modifiersInEffect(const Monster &monster)
+    QList<bool> modifiersInEffect(const Monster &monster, const Catalogue &catalogue)
     {
         QList<bool> inEffect;
         const QStringList ids = appliedModifiers(monster);
-        if (anyTraitLimited(monster))
+        if (anyTraitLimited(monster, catalogue))
         {
             // Which traits it has depends on the ones before (Lich makes it
             // undead).
-            applyModifiers(monster, static_cast<int>(ids.size()), nullptr, &inEffect);
+            applyModifiers(monster, catalogue, static_cast<int>(ids.size()), nullptr, &inEffect);
             return inEffect;
         }
         int level = shownLevel(monster);
         for (const QString &id : ids)
         {
-            const Modifier *mod = findModifier(id);
+            const Modifier *mod = catalogue.find(id);
             inEffect << (mod && appliesAt(*mod, level, monster));
             if (inEffect.back())
             {
@@ -3659,20 +3224,20 @@ namespace monster
         return inEffect;
     }
 
-    std::optional<int> adjustedLevel(const Monster &monster)
+    std::optional<int> adjustedLevel(const Monster &monster, const Catalogue &catalogue)
     {
-        if (anyTraitLimited(monster))
+        if (anyTraitLimited(monster, catalogue))
         {
             QList<bool> inEffect;
             int level = 0;
-            applyModifiers(monster, static_cast<int>(appliedModifiers(monster).size()), &level, &inEffect);
+            applyModifiers(monster, catalogue, static_cast<int>(appliedModifiers(monster).size()), &level, &inEffect);
             return inEffect.contains(true) ? std::optional<int>(level) : std::nullopt;
         }
         int level = shownLevel(monster);
         bool changed = false;
         for (const QString &id : appliedModifiers(monster))
         {
-            if (const Modifier *mod = findModifier(id); mod && appliesAt(*mod, level, monster))
+            if (const Modifier *mod = catalogue.find(id); mod && appliesAt(*mod, level, monster))
             {
                 level += stepFor(mod->level, level);
                 changed = true;
@@ -3681,17 +3246,17 @@ namespace monster
         return changed ? std::optional<int>(level) : std::nullopt;
     }
 
-    Monster adjustedUpTo(const Monster &monster, int count, int *levelOut)
+    Monster adjustedUpTo(const Monster &monster, const Catalogue &catalogue, int count, int *levelOut)
     {
-        return applyModifiers(monster, count, levelOut, nullptr);
+        return applyModifiers(monster, catalogue, count, levelOut, nullptr);
     }
 
-    bool syncGeneratedSpecials(Monster &monster)
+    bool syncGeneratedSpecials(Monster &monster, const Catalogue &catalogue)
     {
         Monster bare = monster;
         std::erase_if(bare.specials, [](const Special &s) { return !s.generated.isEmpty(); });
         std::vector<std::pair<QString, QString>> made; // key, name
-        for (const Special &s : adjusted(bare).specials)
+        for (const Special &s : adjusted(bare, catalogue).specials)
         {
             if (!s.generated.isEmpty())
             {
@@ -3722,8 +3287,8 @@ namespace monster
         return changed;
     }
 
-    Monster adjusted(const Monster &monster)
+    Monster adjusted(const Monster &monster, const Catalogue &catalogue)
     {
-        return adjustedUpTo(monster, static_cast<int>(appliedModifiers(monster).size()));
+        return adjustedUpTo(monster, catalogue, static_cast<int>(appliedModifiers(monster).size()));
     }
 } // namespace monster

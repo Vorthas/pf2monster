@@ -1,0 +1,38 @@
+{
+    "name": "Test Guard",
+    "level": 2,
+    "size": "medium",
+    "type": "humanoid",
+    "traits": "human",
+    "alignment": "",
+    "perception": {"benchmark": "moderate", "note": "", "value": ""},
+    "languages": "Common",
+    "athletics": {"benchmark": "high", "note": "", "value": ""},
+    "intimidation": {"benchmark": "moderate", "note": "", "value": ""},
+    "lore": {"benchmark": "moderate", "note": "Guard Lore", "value": ""},
+    "strength": {"benchmark": "high", "note": "", "value": ""},
+    "dexterity": {"benchmark": "moderate", "note": "", "value": ""},
+    "constitution": {"benchmark": "moderate", "note": "", "value": ""},
+    "intelligence": {"benchmark": "low", "note": "", "value": ""},
+    "wisdom": {"benchmark": "moderate", "note": "", "value": ""},
+    "charisma": {"benchmark": "low", "note": "", "value": ""},
+    "items": "chain mail, longsword, crossbow (20 bolts)",
+    "ac": {"benchmark": "high", "note": "", "value": ""},
+    "fortitude": {"benchmark": "high", "note": "", "value": ""},
+    "reflex": {"benchmark": "moderate", "note": "", "value": ""},
+    "will": {"benchmark": "moderate", "note": "", "value": ""},
+    "hp": {"benchmark": "moderate", "note": "", "value": ""},
+    "speed": "25 feet",
+    "strikes": [
+        {"name": "longsword", "type": "Melee", "traits": "versatile P", "attack": 10, "damage": "1d8+4 slashing"},
+        {"name": "crossbow", "type": "Ranged", "traits": "range increment 120 feet, reload 1", "attack": 8, "damage": "1d8+2 piercing"}
+    ],
+    "spelltype": "Arcane Innate",
+    "spelldc": {"benchmark": "moderate", "note": "", "value": ""},
+    "spellattack": {"benchmark": "moderate", "note": "", "value": ""},
+    "spells": ["", "", "", "", "", "", "", "", "", "sleep", "light", ""],
+    "specials": [
+        {"name": "Shield Block", "type": "defense", "actions": "reaction", "traits": "", "range": "", "description": ""},
+        {"name": "Sweeping Cut", "type": "offense", "actions": "two", "traits": "flourish", "range": "", "description": "The guard makes a longsword Strike against each enemy adjacent to it. Each target must succeed at a DC 18 Reflex save or fall prone."}
+    ]
+}

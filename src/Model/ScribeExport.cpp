@@ -5,6 +5,7 @@
 
 #include "Model/Adjustments.h"
 #include "Model/Benchmarks.h"
+#include "Model/Catalogue.h"
 #include "Model/Monster.h"
 #include "Model/RecallKnowledge.h"
 #include "Model/StatblockText.h"
@@ -896,7 +897,7 @@ namespace monster
         }
     } // namespace
 
-    QString toScribe(const Monster &input, bool withoutLevel)
+    QString toScribe(const Monster &input, const Catalogue &catalogue, bool withoutLevel)
     {
         // The applied adjustments first, then the adjustments' brace
         // placeholders ({level}, {=level / 2}, {dc:hard}: the user,
@@ -906,8 +907,8 @@ namespace monster
         // in) from those numbers; % is the name with the adjustments'
         // prefixes in lower case ("experimental flame drake"), as their
         // abilities say it. The braces go in the same fields.
-        Monster m = adjusted(input);
-        const QString spoken = spokenName(m.name, input.name);
+        Monster m = adjusted(input, catalogue);
+        const QString spoken = spokenName(m.name, input.name, catalogue);
         // In this order: the placeholders see the numbers with the level
         // in them, the references the ones the statblock shows.
         expandPlaceholdersInFields(m, spoken);

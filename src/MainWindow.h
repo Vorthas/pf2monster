@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Model/Catalogue.h"
 #include "Model/Monster.h"
 #include "Rendering/Statblock.h"
 
@@ -147,6 +148,12 @@ private:
     void applyPanelShares();
     void storePanelShares();
 
+    // The adjustments, templates and domains the app knows: read at start,
+    // made again when homebrew is reloaded (the forms and editors keep a
+    // reference to this member).
+    monster::Catalogue catalogue_;
+    // The homebrew entry being edited, while its editor shows a preview.
+    std::optional<monster::Modifier> previewDraft_;
     monster::Monster monster_;
     // The open monster with the homebrew entry being edited applied, shown
     // instead of it while the editor is open.

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Model/Catalogue.h"
 #include "Model/Monster.h"
 
 #include <QWidget>
@@ -38,7 +39,8 @@ class HazardEditor : public QWidget
     Q_OBJECT
 
 public:
-    explicit HazardEditor(QWidget *parent = nullptr);
+    // `catalogue`: the app's (MainWindow's, which outlives the form).
+    explicit HazardEditor(const monster::Catalogue &catalogue, QWidget *parent = nullptr);
 
     // The hazard to edit, which must outlive the editor or the next call.
     // The form shows it and writes every change straight into it.
@@ -96,6 +98,7 @@ private:
     QPlainTextEdit *addText(QVBoxLayout *layout, std::function<QString &()> field, int lines);
 
     monster::Monster *monster_ = nullptr;
+    const monster::Catalogue &catalogue_;
     bool loading_ = false;
     std::vector<std::function<void()>> loaders_;
     std::vector<std::function<void()>> hintUpdaters_;

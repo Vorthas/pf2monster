@@ -1,0 +1,29 @@
+{
+    "name": "Test Trap",
+    "level": 3,
+    "size": "",
+    "type": "hazard",
+    "traits": "mechanical, trap",
+    "alignment": "",
+    "stealth": {"benchmark": "high", "note": "(trained)", "value": ""},
+    "ac": {"benchmark": "moderate", "note": "", "value": ""},
+    "fortitude": {"benchmark": "moderate", "note": "", "value": ""},
+    "reflex": {"benchmark": "low", "note": "", "value": ""},
+    "hp": {"benchmark": "moderate", "note": "", "value": ""},
+    "specials": [
+        {"name": "Falling Blade", "type": "offense", "actions": "reaction", "traits": "", "range": "", "description": "Trigger A creature steps on the pressure plate. Effect A blade swings down, dealing 2d8+5 slashing damage to the triggering creature (DC 20 basic Reflex save)."}
+    ],
+    "pf2monster": {
+        "hazard": {
+            "complexity": "simple",
+            "disable": "Thievery DC 20 (trained) to jam the plate",
+            "defenses": ["ac", "fortitude", "reflex", "hp"],
+            "routineActions": "",
+            "routineTraits": "",
+            "routine": "",
+            "reset": "The trap resets after 1 minute.",
+            "bt": ""
+        },
+        "hardness": "5"
+    }
+}

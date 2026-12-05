@@ -1,0 +1,33 @@
+{
+    "name": "Test Wolf",
+    "level": 1,
+    "size": "medium",
+    "type": "animal",
+    "traits": "",
+    "alignment": "",
+    "perception": {"benchmark": "high", "note": "low-light vision, scent (imprecise) 30 feet", "value": ""},
+    "languages": "",
+    "acrobatics": {"benchmark": "moderate", "note": "", "value": ""},
+    "athletics": {"benchmark": "moderate", "note": "", "value": ""},
+    "stealth": {"benchmark": "moderate", "note": "", "value": ""},
+    "survival": {"benchmark": "moderate", "note": "", "value": ""},
+    "strength": {"benchmark": "moderate", "note": "", "value": ""},
+    "dexterity": {"benchmark": "high", "note": "", "value": ""},
+    "constitution": {"benchmark": "moderate", "note": "", "value": ""},
+    "intelligence": {"benchmark": "terrible", "note": "", "value": "-4"},
+    "wisdom": {"benchmark": "moderate", "note": "", "value": ""},
+    "charisma": {"benchmark": "low", "note": "", "value": ""},
+    "ac": {"benchmark": "moderate", "note": "", "value": ""},
+    "fortitude": {"benchmark": "moderate", "note": "", "value": ""},
+    "reflex": {"benchmark": "high", "note": "", "value": ""},
+    "will": {"benchmark": "low", "note": "", "value": ""},
+    "hp": {"benchmark": "moderate", "note": "", "value": ""},
+    "speed": "35 feet",
+    "strikes": [
+        {"name": "jaws", "type": "Melee", "traits": "", "attack": 9, "damage": "1d6+2 piercing plus Knockdown"}
+    ],
+    "specials": [
+        {"name": "Pack Attack", "type": "offense", "actions": "none", "traits": "", "range": "", "description": "The wolf's Strikes deal 1d4 extra damage to creatures within reach of at least two of the wolf's allies."},
+        {"name": "Knockdown", "type": "offense", "actions": "one", "traits": "", "range": "", "description": "The wolf attempts to Trip the creature it just hit."}
+    ]
+}

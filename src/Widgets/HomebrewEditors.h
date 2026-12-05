@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Model/Catalogue.h"
 #include "Widgets/HomebrewEditor.h"
 
 #include <QMap>
@@ -20,7 +21,8 @@ class DomainEditor : public HomebrewEditor
     Q_OBJECT
 
 public:
-    explicit DomainEditor(QWidget *parent = nullptr);
+    // `catalogue`: the app's (MainWindow's, which outlives the dialog).
+    explicit DomainEditor(const monster::Catalogue &catalogue, QWidget *parent = nullptr);
 
 protected:
     QString kind() const override { return QStringLiteral("domains"); }
@@ -36,6 +38,7 @@ protected:
     void fillFromBuiltIn(const QString &name) override;
 
 private:
+    const monster::Catalogue &catalogue_;
     QLineEdit *name_ = nullptr;
     QLineEdit *spell_ = nullptr;
     QLineEdit *advanced_ = nullptr;

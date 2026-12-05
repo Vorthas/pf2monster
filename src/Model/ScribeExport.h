@@ -8,6 +8,7 @@
 namespace monster
 {
     struct Monster;
+    class Catalogue;
 
     // The monster as a Scribe "item( ... )" block: what the preview renders,
     // and what Export / Copy Scribe Markdown hand out for pasting into a
@@ -17,6 +18,7 @@ namespace monster
     // `withoutLevel`: GM Core's Proficiency without Level variant, the
     // monster's level taken off Perception, skills, AC, saves, Strike and
     // spell attacks, spell DCs, the DCs typed in its abilities (not flat
-    // checks) and Recall Knowledge; nothing below level 1.
-    QString toScribe(const Monster &monster, bool withoutLevel = false);
+    // checks) and Recall Knowledge; nothing below level 1. The applied
+    // adjustments are looked up in `catalogue`.
+    QString toScribe(const Monster &monster, const Catalogue &catalogue, bool withoutLevel = false);
 } // namespace monster

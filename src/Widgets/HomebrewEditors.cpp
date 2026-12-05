@@ -53,7 +53,8 @@ namespace
 
 // Domains.
 
-DomainEditor::DomainEditor(QWidget *parent) : HomebrewEditor(parent)
+DomainEditor::DomainEditor(const monster::Catalogue &catalogue, QWidget *parent)
+    : HomebrewEditor(parent), catalogue_(catalogue)
 {
     setUp(tr("Homebrew Domains"));
 }
@@ -122,7 +123,7 @@ QList<HomebrewEditor::FieldProblem> DomainEditor::checkForm() const
         problems.push_back({advanced_, tr("It needs an advanced domain spell (a Divine Warden of 10th level "
                                           "or higher gets it).")});
     }
-    for (const monster::Domain &d : monster::domains())
+    for (const monster::Domain &d : catalogue_.domains())
     {
         if (d.file.isEmpty() && d.name.compare(name_->text().trimmed(), Qt::CaseInsensitive) == 0)
         {
@@ -139,7 +140,7 @@ QList<HomebrewEditor::FieldProblem> DomainEditor::checkForm() const
 QStringList DomainEditor::builtInNames() const
 {
     QStringList names;
-    for (const monster::Domain &d : monster::domains())
+    for (const monster::Domain &d : catalogue_.domains())
     {
         if (d.file.isEmpty())
         {
@@ -151,7 +152,7 @@ QStringList DomainEditor::builtInNames() const
 
 void DomainEditor::fillFromBuiltIn(const QString &name)
 {
-    for (const monster::Domain &d : monster::domains())
+    for (const monster::Domain &d : catalogue_.domains())
     {
         if (d.file.isEmpty() && d.name == name)
         {

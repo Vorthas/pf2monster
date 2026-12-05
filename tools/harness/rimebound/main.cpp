@@ -9,6 +9,7 @@
 // Diff the output against a baseline to see what a change did.
 
 #include "Model/Adjustments.h"
+#include "Model/Catalogue.h"
 #include "Model/Homebrew.h"
 #include "Model/Monster.h"
 #include "Model/ScribeExport.h"
@@ -107,8 +108,13 @@ int main(int argc, char **argv)
     {
         s << "PROBLEM (changes): " << problem << "\n";
     }
-    monster::setPreviewModifier(monster::modifierFromJson(root, monster::kPreviewModifierId));
-    const monster::Modifier *mod = monster::findModifier(monster::kPreviewModifierId);
+    // The template as the homebrew editor previews it: the app's catalogue
+    // with it as the draft.
+    const monster::Catalogue loaded = monster::loadCatalogue();
+    monster::Modifier draft = monster::modifierFromJson(root, loaded.domains());
+    draft.id = monster::kPreviewModifierId;
+    const monster::Catalogue catalogue = loaded.withDraft(std::move(draft));
+    const monster::Modifier *mod = catalogue.find(monster::kPreviewModifierId);
     if (!mod)
     {
         QTextStream(stderr) << "the template didn't load\n";
@@ -133,13 +139,13 @@ int main(int argc, char **argv)
         for (const auto &[label, options] : optionSets(*mod))
         {
             monster::Monster m = base;
-            monster::setAppliedModifiers(m, {});
-            monster::addAppliedModifier(m, monster::kPreviewModifierId, options);
-            monster::syncGeneratedSpecials(m);
+            monster::setAppliedModifiers(m, {}, catalogue);
+            monster::addAppliedModifier(m, monster::kPreviewModifierId, catalogue, options);
+            monster::syncGeneratedSpecials(m, catalogue);
             s << "=== " << name << " | " << label << " | in effect: "
-              << (monster::modifiersInEffect(m).value(0) ? "yes" : "no") << "\n";
+              << (monster::modifiersInEffect(m, catalogue).value(0) ? "yes" : "no") << "\n";
             // toScribe applies the adjustments itself.
-            s << monster::toScribe(m) << "\n";
+            s << monster::toScribe(m, catalogue) << "\n";
         }
     }
     return 0;

@@ -195,7 +195,8 @@ namespace
     }
 } // namespace
 
-HazardEditor::HazardEditor(QWidget *parent) : QWidget(parent)
+HazardEditor::HazardEditor(const monster::Catalogue &catalogue, QWidget *parent)
+    : QWidget(parent), catalogue_(catalogue)
 {
     // Three columns as the creature form, each scrolling on its own; the
     // first is split with the corner widget below it.
@@ -1082,7 +1083,7 @@ QWidget *HazardEditor::specialRow(int i)
     grid->setColumnStretch(3, 2);
     auto checkPlaceholders = [this, placeholderWarning](const QString &text) {
         const QStringList problems = text.contains(QLatin1Char('{')) || text.contains(QLatin1Char('}'))
-                                         ? monster::placeholderProblems(monster::adjusted(*monster_), text)
+                                         ? monster::placeholderProblems(monster::adjusted(*monster_, catalogue_), text)
                                          : QStringList();
         showPlaceholderProblems(placeholderWarning, problems);
     };

@@ -14,6 +14,7 @@
 // PF2MONSTER_WRITE_EXPECTED=1 to rewrite the expected file, and check its
 // diff.
 
+#include "Model/Catalogue.h"
 #include "Widgets/AdjustmentEditor.h"
 
 #include <QApplication>
@@ -30,10 +31,21 @@
 
 namespace
 {
+    // The built-in adjustments and templates (read once).
+    const monster::Catalogue &builtIns()
+    {
+        static const monster::Catalogue catalogue = monster::builtInCatalogue();
+        return catalogue;
+    }
+
     // The editor's own steps, as the dialog runs them.
     class Probe : public AdjustmentEditor
     {
     public:
+        Probe() : AdjustmentEditor(builtIns())
+        {
+        }
+
         using AdjustmentEditor::advancedPart;
         using AdjustmentEditor::checkForm;
         using AdjustmentEditor::currentEntry;

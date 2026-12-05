@@ -14,6 +14,7 @@
 // diff.
 
 #include "Model/Adjustments.h"
+#include "Model/Catalogue.h"
 #include "Model/Homebrew.h"
 
 #include <QCoreApplication>
@@ -68,11 +69,12 @@ private slots:
         }
 
         reloadHomebrew();
+        const Catalogue catalogue = loadCatalogue();
 
         QStringList out;
         out << QStringLiteral("== loaded");
         QStringList loaded;
-        for (const Modifier &m : modifiers())
+        for (const Modifier &m : catalogue.modifiers())
         {
             if (!m.file.isEmpty())
             {

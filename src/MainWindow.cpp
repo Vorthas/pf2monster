@@ -250,7 +250,7 @@ MainWindow::MainWindow()
     monsterList_ = new MonsterList;
     connect(monsterList_, &MonsterList::monsterActivated, this, &MainWindow::switchTo);
 
-    editor_ = new MonsterEditor;
+    editor_ = new MonsterEditor(catalogue_);
     editor_->setCornerWidget(monsterList_);
     editor_->cornerSplitter()->restoreState(QSettings().value(kListSplitKey).toByteArray());
     connect(editor_->cornerSplitter(), &QSplitter::splitterMoved, this, [this] {
@@ -260,7 +260,7 @@ MainWindow::MainWindow()
     connect(editor_, &MonsterEditor::editModifierRequested, this, [this](int index) { editModifier(index); });
     // Hazards have a form of their own; the monster list moves to whichever
     // is shown (loadEditor()), the handle between them saved alike.
-    hazardEditor_ = new HazardEditor;
+    hazardEditor_ = new HazardEditor(catalogue_);
     connect(hazardEditor_->cornerSplitter(), &QSplitter::splitterMoved, this, [this] {
         QSettings().setValue(kListSplitKey, hazardEditor_->cornerSplitter()->saveState());
     });
@@ -454,8 +454,7 @@ MainWindow::MainWindow()
     fillRoadmapMenu();
 
     // Homebrew is all read here, on this thread, before anything uses it.
-    monster::domains();
-    monster::homebrewTraits();
+    catalogue_ = monster::loadCatalogue();
     // Adjustments and Templates: filled by fillModifierMenus(), again when
     // homebrew is reloaded.
     adjustmentMenu_ = monsterMenu->addMenu(tr("&Adjustments"));
@@ -477,14 +476,14 @@ MainWindow::MainWindow()
     // Homebrew: the user's own data (plan 9).
     QMenu *homebrewMenu = menuBar()->addMenu(tr("Home&brew"));
     homebrewMenu->addAction(tr("&Adjustments and Templates..."), this, [this] {
-        auto *editor = new AdjustmentEditor(this);
+        auto *editor = new AdjustmentEditor(catalogue_, this);
         // The statblock shows the open monster with the entry applied while
         // it's edited.
         connect(editor, &AdjustmentEditor::previewChanged, this, &MainWindow::previewHomebrew);
         editHomebrew(editor);
         previewHomebrew(QJsonObject());
     })->setStatusTip(tr("Make and edit homebrew adjustments and templates, previewed on the open monster"));
-    homebrewMenu->addAction(tr("&Domains..."), this, [this] { editHomebrew(new DomainEditor(this)); })
+    homebrewMenu->addAction(tr("&Domains..."), this, [this] { editHomebrew(new DomainEditor(catalogue_, this)); })
         ->setStatusTip(tr("Make and edit homebrew domains (for Divine Warden)"));
     homebrewMenu->addAction(tr("&Road Maps..."), this, [this] { editHomebrew(new RoadmapEditor(this)); })
         ->setStatusTip(tr("Make and edit homebrew road maps (Creature or Hazard > Roadmap)"));
@@ -565,7 +564,7 @@ bool MainWindow::openFile(const QString &path)
     monster_ = std::move(*loaded);
     // Places for the abilities its adjustments make (Mythic's), if the file
     // has none yet: not a change to save.
-    monster::syncGeneratedSpecials(monster_);
+    monster::syncGeneratedSpecials(monster_, catalogue_);
     path_ = QFileInfo(path).absoluteFilePath();
     saved_ = monster_.toJson();
     savedName_ = monster_.name;
@@ -1301,7 +1300,7 @@ void MainWindow::fillModifierMenus()
             }
             return menu;
         };
-        for (const monster::Modifier &m : monster::modifiers())
+        for (const monster::Modifier &m : catalogue_.modifiers())
         {
             if (m.kind != QLatin1String("adjustment"))
             {
@@ -1348,7 +1347,7 @@ void MainWindow::fillModifierMenus()
     templateMenu->clear();
     {
         std::vector<const monster::Modifier *> templates;
-        for (const monster::Modifier &m : monster::modifiers())
+        for (const monster::Modifier &m : catalogue_.modifiers())
         {
             if (m.kind == QLatin1String("template"))
             {
@@ -1444,7 +1443,7 @@ void MainWindow::fillModifierMenus()
 
 void MainWindow::addModifier(const QString &id)
 {
-    const monster::Modifier *modifier = monster::findModifier(id);
+    const monster::Modifier *modifier = catalogue_.find(id);
     if (!modifier)
     {
         return;
@@ -1460,12 +1459,12 @@ void MainWindow::addModifier(const QString &id)
     else
     {
         monster::Monster before = monster_;
-        monster::addAppliedModifier(monster_, id);
+        monster::addAppliedModifier(monster_, id, catalogue_);
         commitChange(std::move(before));
     }
     // Kept even when it changes nothing at this level (Weak at level 0):
     // the level may change later.
-    statusBar()->showMessage(monster::modifiersInEffect(monster_).back()
+    statusBar()->showMessage(monster::modifiersInEffect(monster_, catalogue_).back()
                                  ? tr("Applied %1").arg(modifier->name)
                                  : tr("Added %1, but it has no effect at this level").arg(modifier->name),
                              5000);
@@ -1474,7 +1473,7 @@ void MainWindow::addModifier(const QString &id)
 void MainWindow::editModifier(int index)
 {
     const QStringList ids = monster::appliedModifiers(monster_);
-    const monster::Modifier *modifier = monster::findModifier(ids.value(index));
+    const monster::Modifier *modifier = catalogue_.find(ids.value(index));
     if (!modifier)
     {
         return;
@@ -1493,14 +1492,14 @@ bool MainWindow::editOptions(int index, const QString &id)
 {
     finishEdit();
     const QStringList ids = monster::appliedModifiers(monster_);
-    const monster::Modifier *modifier = monster::findModifier(index >= 0 ? ids.value(index) : id);
+    const monster::Modifier *modifier = catalogue_.find(index >= 0 ? ids.value(index) : id);
     if (!modifier)
     {
         return false;
     }
     // The level it comes to: after those before it.
     int level = 0;
-    monster::adjustedUpTo(monster_, index >= 0 ? index : static_cast<int>(ids.size()), &level);
+    monster::adjustedUpTo(monster_, catalogue_, index >= 0 ? index : static_cast<int>(ids.size()), &level);
     OptionsDialog dialog(*modifier, level,
                          index >= 0 ? monster::modifierOptions(monster_, index) : QJsonObject(), this);
     if (dialog.exec() != QDialog::Accepted)
@@ -1514,9 +1513,9 @@ bool MainWindow::editOptions(int index, const QString &id)
     }
     else
     {
-        monster::addAppliedModifier(monster_, modifier->id, dialog.options());
+        monster::addAppliedModifier(monster_, modifier->id, catalogue_, dialog.options());
     }
-    monster::syncGeneratedSpecials(monster_); // its abilities' places in the form
+    monster::syncGeneratedSpecials(monster_, catalogue_); // its abilities' places in the form
     if (monster_.toJson() != before.toJson())
     {
         commitChange(std::move(before));
@@ -1535,7 +1534,7 @@ void MainWindow::editMythic(int index)
     // The dialog sees the creature as Mythic will: after those before it.
     int level = 0;
     const monster::Monster soFar =
-        monster::adjustedUpTo(monster_, index >= 0 ? index : static_cast<int>(ids.size()), &level);
+        monster::adjustedUpTo(monster_, catalogue_, index >= 0 ? index : static_cast<int>(ids.size()), &level);
     MythicDialog dialog(soFar, level,
                         index >= 0 ? monster::modifierOptions(monster_, index) : QJsonObject(),
                         monster_.name, this);
@@ -1550,9 +1549,9 @@ void MainWindow::editMythic(int index)
     }
     else
     {
-        monster::addAppliedModifier(monster_, QStringLiteral("mythic"), dialog.options());
+        monster::addAppliedModifier(monster_, QStringLiteral("mythic"), catalogue_, dialog.options());
     }
-    monster::syncGeneratedSpecials(monster_); // its abilities' places in the form
+    monster::syncGeneratedSpecials(monster_, catalogue_); // its abilities' places in the form
     if (monster_.toJson() == before.toJson())
     {
         return; // nothing changed: no undo step
@@ -1735,7 +1734,9 @@ QStringList MainWindow::importFiles(const QStringList &paths)
 
 QString MainWindow::scribeText(const monster::Monster &monster) const
 {
-    return monster::toScribe(monster, withoutLevelAction_ && withoutLevelAction_->isChecked());
+    // While a homebrew entry is previewed, the catalogue with it in.
+    const monster::Catalogue shown = previewDraft_ ? catalogue_.withDraft(*previewDraft_) : catalogue_;
+    return monster::toScribe(monster, shown, withoutLevelAction_ && withoutLevelAction_->isChecked());
 }
 
 void MainWindow::copyScribe()
@@ -1859,7 +1860,7 @@ void MainWindow::previewHomebrew(const QJsonObject &entry)
 {
     if (entry.isEmpty())
     {
-        monster::setPreviewModifier(std::nullopt);
+        previewDraft_.reset();
         if (previewMonster_)
         {
             previewMonster_.reset();
@@ -1867,16 +1868,19 @@ void MainWindow::previewHomebrew(const QJsonObject &entry)
         }
         return;
     }
-    monster::setPreviewModifier(monster::modifierFromJson(entry, monster::kPreviewModifierId));
+    monster::Modifier draft = monster::modifierFromJson(entry, catalogue_.domains());
+    draft.id = monster::kPreviewModifierId;
+    previewDraft_ = draft;
+    const monster::Catalogue shown = catalogue_.withDraft(std::move(draft));
     // The monster as it is, with the entry in the place of its saved
     // version if it has that one applied, else added last.
     monster::Monster m = monster_;
     const QString saved = monster::kHomebrewPrefix + entry.value(QStringLiteral("id")).toString();
     if (!monster::replaceAppliedModifier(m, saved, monster::kPreviewModifierId))
     {
-        monster::addAppliedModifier(m, monster::kPreviewModifierId);
+        monster::addAppliedModifier(m, monster::kPreviewModifierId, shown);
     }
-    monster::syncGeneratedSpecials(m);
+    monster::syncGeneratedSpecials(m, shown);
     previewMonster_ = std::move(m);
     startBuild();
 }
@@ -1885,6 +1889,7 @@ void MainWindow::reloadHomebrew(bool showProblems)
 {
     finishEdit();
     monster::reloadHomebrew();
+    catalogue_ = monster::loadCatalogue();
     fillRoadmapMenu();
     fillModifierMenus();
     // The form's list of applied adjustments and the statblock, with the

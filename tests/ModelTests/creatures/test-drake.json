@@ -1,0 +1,36 @@
+{
+    "name": "Test Drake",
+    "level": 14,
+    "size": "large",
+    "type": "dragon",
+    "traits": "fire",
+    "alignment": "",
+    "perception": {"benchmark": "high", "note": "darkvision, scent (imprecise) 30 feet", "value": ""},
+    "languages": "Draconic",
+    "acrobatics": {"benchmark": "moderate", "note": "", "value": ""},
+    "athletics": {"benchmark": "high", "note": "", "value": ""},
+    "stealth": {"benchmark": "moderate", "note": "", "value": ""},
+    "strength": {"benchmark": "high", "note": "", "value": ""},
+    "dexterity": {"benchmark": "moderate", "note": "", "value": ""},
+    "constitution": {"benchmark": "high", "note": "", "value": ""},
+    "intelligence": {"benchmark": "low", "note": "", "value": ""},
+    "wisdom": {"benchmark": "moderate", "note": "", "value": ""},
+    "charisma": {"benchmark": "moderate", "note": "", "value": ""},
+    "ac": {"benchmark": "high", "note": "", "value": ""},
+    "fortitude": {"benchmark": "high", "note": "", "value": ""},
+    "reflex": {"benchmark": "moderate", "note": "", "value": ""},
+    "will": {"benchmark": "moderate", "note": "", "value": ""},
+    "hp": {"benchmark": "high", "note": "", "value": ""},
+    "immunity": {"benchmark": "moderate", "note": "", "value": "paralyzed, sleep"},
+    "resistance": {"benchmark": "moderate", "note": "", "value": "fire 15"},
+    "weakness": {"benchmark": "moderate", "note": "", "value": "cold 10"},
+    "speed": "25 feet, fly 50 feet",
+    "strikes": [
+        {"name": "jaws", "type": "Melee", "traits": "fire, reach 10 feet", "attack": 28, "damage": "3d10+14 piercing plus 2d6 fire"},
+        {"name": "tail", "type": "Melee", "traits": "agile, reach 15 feet", "attack": 26, "damage": "3d8+14 bludgeoning"}
+    ],
+    "specials": [
+        {"name": "Breath Weapon", "type": "offense", "actions": "two", "traits": "arcane, fire", "range": "", "description": "The drake breathes flames in a 30-foot cone that deals 15d6 fire damage (DC 34 basic Reflex save). It can't use Breath Weapon again for 1d4 rounds."},
+        {"name": "Draconic Frenzy", "type": "offense", "actions": "two", "traits": "", "range": "", "description": "The drake makes two jaws Strikes and one tail Strike in any order."}
+    ]
+}

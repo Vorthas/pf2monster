@@ -4,6 +4,7 @@
 #include "Widgets/AdjustmentEditor.h"
 
 #include "Model/Adjustments.h"
+#include "Model/Catalogue.h"
 #include "Model/ChangeLines.h"
 #include "Model/Homebrew.h"
 #include "Model/Monster.h"
@@ -479,7 +480,8 @@ void ObjectListEditor::refreshLabels()
 
 // AdjustmentEditor.
 
-AdjustmentEditor::AdjustmentEditor(QWidget *parent) : HomebrewEditor(parent)
+AdjustmentEditor::AdjustmentEditor(const monster::Catalogue &catalogue, QWidget *parent)
+    : HomebrewEditor(parent), catalogue_(catalogue)
 {
     setUp(tr("Homebrew Adjustments and Templates"));
 }
@@ -1073,7 +1075,7 @@ void AdjustmentEditor::buildForm(QFormLayout *form)
         group_->clear();
         group_->addItem(QString());
         QStringList groups;
-        for (const monster::Modifier &m : monster::modifiers())
+        for (const monster::Modifier &m : catalogue_.modifiers())
         {
             if (m.kind != kindCombo_->currentData().toString())
             {
@@ -1945,7 +1947,7 @@ QList<HomebrewEditor::FieldProblem> AdjustmentEditor::checkForm() const
             problems.push_back({fieldOf_.value(p.key), p.message, p.blocking});
         }
     }
-    for (const monster::Modifier &m : monster::modifiers())
+    for (const monster::Modifier &m : catalogue_.modifiers())
     {
         if (m.file.isEmpty() && m.name.compare(name_->text().trimmed(), Qt::CaseInsensitive) == 0 &&
             m.kind == kindCombo_->currentData().toString())
@@ -1967,7 +1969,7 @@ QString AdjustmentEditor::entryLabel(const QString &name, const QJsonObject &ent
 QStringList AdjustmentEditor::builtInNames() const
 {
     QStringList names;
-    for (const monster::Modifier &m : monster::modifiers())
+    for (const monster::Modifier &m : catalogue_.modifiers())
     {
         // Mythic has its own dialog, which the form can't edit.
         if (m.file.isEmpty() && m.dialog != QLatin1String("mythic"))
@@ -1980,7 +1982,7 @@ QStringList AdjustmentEditor::builtInNames() const
 
 void AdjustmentEditor::fillFromBuiltIn(const QString &name)
 {
-    for (const monster::Modifier &m : monster::modifiers())
+    for (const monster::Modifier &m : catalogue_.modifiers())
     {
         const QString shown = m.kind == QLatin1String("template") ? m.name + tr(" (template)") : m.name;
         if (!m.file.isEmpty() || shown != name)

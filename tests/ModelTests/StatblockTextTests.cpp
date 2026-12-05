@@ -8,6 +8,7 @@
 
 #include "Model/Adjustments.h"
 #include "Model/Benchmarks.h"
+#include "Model/Catalogue.h"
 #include "Model/Monster.h"
 #include "Model/ScribeExport.h"
 #include "Model/StatblockText.h"
@@ -60,13 +61,27 @@ namespace
         return expandPlaceholders(m, text, QStringLiteral("goblin warrior"));
     }
 
-    // Applies an adjustment written as homebrew JSON, with these choices.
-    Monster withAdjustment(Monster m, const QJsonObject &adjustment, const QJsonObject &options)
+    // The built-in adjustments and templates (read once).
+    const Catalogue &builtIns()
     {
-        setPreviewModifier(modifierFromJson(adjustment, kPreviewModifierId));
-        setAppliedModifiers(m, {});
-        addAppliedModifier(m, kPreviewModifierId, options);
-        syncGeneratedSpecials(m);
+        static const Catalogue catalogue = builtInCatalogue();
+        return catalogue;
+    }
+
+    // The built-in ones plus an adjustment written as homebrew JSON.
+    Catalogue builtInsWith(const QJsonObject &adjustment)
+    {
+        Modifier draft = modifierFromJson(adjustment, builtIns().domains());
+        draft.id = kPreviewModifierId;
+        return builtIns().withDraft(std::move(draft));
+    }
+
+    // `m` with that adjustment applied (the only one), with these choices.
+    Monster withAdjustment(Monster m, const Catalogue &catalogue, const QJsonObject &options)
+    {
+        setAppliedModifiers(m, {}, catalogue);
+        addAppliedModifier(m, kPreviewModifierId, catalogue, options);
+        syncGeneratedSpecials(m, catalogue);
         return m;
     }
 
@@ -103,11 +118,6 @@ private slots:
         // a scratch folder).
         QCoreApplication::setOrganizationName(QStringLiteral("PF2eMonsterBuilderTest"));
         QCoreApplication::setApplicationName(QStringLiteral("pf2monster-test"));
-    }
-
-    void cleanup()
-    {
-        setPreviewModifier(std::nullopt);
     }
 
     // ---- Filling in a creature's own text ----
@@ -293,7 +303,7 @@ private slots:
         m.specials.push_back(special);
         m.strikes[0].name = QStringLiteral("claw {=level}");
 
-        const QString text = toScribe(m);
+        const QString text = toScribe(m, builtIns());
         QVERIFY2(text.contains(QStringLiteral("Description at level 5, AC 22.")), qPrintable(text));
         QVERIFY2(text.contains(QStringLiteral("+1 weapon")), qPrintable(text));
         QVERIFY2(text.contains(QStringLiteral("telepathy 50 feet")), qPrintable(text));
@@ -333,7 +343,7 @@ private slots:
         m.ritualtype = QStringLiteral("arcane"); // rituals show only with a tradition
         m.rituals = QStringLiteral("rite of {level}");
 
-        const QString text = toScribe(m);
+        const QString text = toScribe(m, builtIns());
         for (const char *expected : {"regeneration 10 (deactivated by fire)", "**Hardness** 6", "40 (2 segments)",
                                      "climb 25 feet", "+1 status to all saves vs. magic", "Info at level 5.",
                                      "+2 vs. fear", "fire 5", "plus 5d4 fire", "reach 10 feet", "Fury 5",
@@ -352,7 +362,7 @@ private slots:
         Monster m = testCreature();
         m.name = QStringLiteral("Goblin {level}");
         m.stat(QStringLiteral("ac")).value = Value(QStringLiteral("{=level + 17}"));
-        const QString text = toScribe(m);
+        const QString text = toScribe(m, builtIns());
         QVERIFY2(text.contains(QStringLiteral("Goblin {level}")), qPrintable(text));
         QVERIFY2(text.contains(QStringLiteral("{=level + 17}")), qPrintable(text));
     }
@@ -366,7 +376,7 @@ private slots:
         m.hazard.routineTraits = QStringLiteral("{tradition}, trap");
         m.hazard.routine = QStringLiteral("It attacks {=level} times.");
         m.stat(QStringLiteral("stealth")).note = QStringLiteral("(expert) to notice from {=level * 10} feet");
-        const QString text = toScribe(m);
+        const QString text = toScribe(m, builtIns());
         QVERIFY2(text.contains(QStringLiteral("It attacks 5 times.")), qPrintable(text));
         QVERIFY2(text.contains(QStringLiteral("to notice from 50 feet")), qPrintable(text));
         QVERIFY2(!text.contains(QLatin1Char('{')), qPrintable(text));
@@ -379,7 +389,7 @@ private slots:
         m.level = Value(kLevel);
         m.hazard.disable = QStringLiteral("DC {dc:hard} Thievery");
         m.hazard.reset = QStringLiteral("Resets after {=level} minutes.");
-        const QString text = toScribe(m);
+        const QString text = toScribe(m, builtIns());
         QVERIFY2(text.contains(QStringLiteral("DC %1 Thievery").arg(levelDc(kLevel, QStringLiteral("hard")))),
                  qPrintable(text));
         QVERIFY2(text.contains(QStringLiteral("Resets after 5 minutes.")), qPrintable(text));
@@ -391,7 +401,7 @@ private slots:
     {
         Monster m = testCreature();
         m.description = QStringLiteral("{level}; AC [ac]");
-        const QString text = toScribe(m, true);
+        const QString text = toScribe(m, builtIns(), true);
         QVERIFY2(text.contains(QStringLiteral("5; AC 17")), qPrintable(text));
     }
 
@@ -399,9 +409,10 @@ private slots:
 
     void adjustmentFillsInChoicesAndPlaceholders()
     {
-        const Monster m = withAdjustment(testCreature(), energyAdjustment(),
+        const Catalogue catalogue = builtInsWith(energyAdjustment());
+        const Monster m = withAdjustment(testCreature(), catalogue,
                                          QJsonObject{{QStringLiteral("energy"), QStringLiteral("cold")}});
-        const QString text = toScribe(m);
+        const QString text = toScribe(m, catalogue);
         QVERIFY2(text.contains(QStringLiteral("Cold Burst")), qPrintable(text));
         QVERIFY2(text.contains(QStringLiteral("Goblin Warrior releases cold energy: 5d6 damage, DC %1.")
                                    .arg(spellDc(QStringLiteral("high")))),

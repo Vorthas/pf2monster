@@ -11,6 +11,7 @@
 // changed, the hashes whether the picture did. Files that aren't a creature
 // or hazard (adjustments, templates) are skipped.
 
+#include "Model/Catalogue.h"
 #include "Model/Monster.h"
 #include "Model/ScribeExport.h"
 #include "Rendering/Fonts.h"
@@ -76,6 +77,8 @@ int main(int argc, char **argv)
 
     QString hashes;
     int done = 0;
+    // As the app reads it (homebrew from the scratch folders run.sh gives).
+    const monster::Catalogue catalogue = monster::loadCatalogue();
     for (int i = 2; i < args.size(); ++i)
     {
         const QString path = args.at(i);
@@ -93,8 +96,8 @@ int main(int argc, char **argv)
         // The number keeps two files with the same name in different
         // folders apart; the order is the order given.
         const QString stem = QStringLiteral("%1-%2").arg(i - 1, 3, 10, QLatin1Char('0')).arg(QFileInfo(path).completeBaseName());
-        const QString text = monster::toScribe(*m, false);
-        const QString withoutLevel = monster::toScribe(*m, true);
+        const QString text = monster::toScribe(*m, catalogue, false);
+        const QString withoutLevel = monster::toScribe(*m, catalogue, true);
         writeText(out.filePath(stem + QStringLiteral(".txt")),
                   QStringLiteral("# %1\n\n%2\n# Proficiency without Level\n\n%3").arg(path, text, withoutLevel));
 

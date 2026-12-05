@@ -441,14 +441,14 @@ namespace monster
         QString key;
         QString file; // a homebrew one's file (empty: built in)
     };
-    // The built-in domains and the homebrew ones (domains/ folders), in
-    // alphabetical order.
-    const std::vector<Domain> &domains();
+    // The adjustments, templates and domains the app knows (Model/
+    // Catalogue.h).
+    class Catalogue;
 
-    // Reads all homebrew again (Homebrew > Reload Homebrew, or after an
-    // editor saved): domains, traits, adjustments and templates; problems
-    // go to homebrewProblems() (cleared first). The first use of any of
-    // them loads it all the first time.
+    // Starts reading homebrew again (Homebrew > Reload Homebrew, or after an
+    // editor saved): clears homebrewProblems(), reads the trait notes and
+    // road maps again. The adjustments, templates and domains are then read
+    // by loadCatalogue() (Model/Catalogue.h).
     void reloadHomebrew();
 
     // What % and the adjustments' abilities call the creature: the name
@@ -456,7 +456,7 @@ namespace monster
     // drake" -> "experimental flame drake"), leaving out those of
     // adjustments with prefixInText off (Elite, Weak); a proper name
     // (capitalized, "Sziskazha") as typed.
-    QString spokenName(const QString &adjustedName, const QString &baseName);
+    QString spokenName(const QString &adjustedName, const QString &baseName, const Catalogue &catalogue);
 
     // The applied entry's choices with each one not made yet at its
     // default (an options dialog's adjustment).
@@ -464,7 +464,7 @@ namespace monster
 
     // What an ability an adjustment makes (Special::generated) is called
     // after: the adjustment's name ("Amphibious", "Mythic").
-    QString generatedSource(const QString &generatedKey);
+    QString generatedSource(const QString &generatedKey, const Catalogue &catalogue);
 
     // The name the form's applied adjustments list shows: a homebrew one's
     // with " (homebrew)" ("Goron (homebrew)"), so it's told apart from a
@@ -472,44 +472,28 @@ namespace monster
     // menus mark homebrew their own way (MainWindow's markHomebrew()).
     QString shownName(const Modifier &modifier);
 
-    // Every adjustment and template, in menu order: the built-in ones,
-    // then the homebrew ones (Model/Homebrew.h).
-    const std::vector<Modifier> &modifiers();
-    // An adjustment or template from a file's object, as `id` (the
-    // homebrew editor's preview); no checks.
-    Modifier modifierFromJson(const QJsonObject &root, const QString &id);
-    // While a homebrew entry is being edited: an adjustment findModifier()
-    // also knows, under kPreviewModifierId; nullopt removes it.
+    // An adjustment or template from a file's object (its id as written;
+    // `domains` for a choice of domains); no checks.
+    Modifier modifierFromJson(const QJsonObject &root, const std::vector<Domain> &domains);
+    // The id of the homebrew entry being edited, in the editor's preview
+    // (Catalogue::withDraft()).
     inline const QString kPreviewModifierId = QStringLiteral("homebrew-preview:entry");
-    void setPreviewModifier(const std::optional<Modifier> &modifier);
-    // The keys an adjustment/template file can have at its top level and in
-    // "changes" (for the editor's checks).
-    const QSet<QString> &modifierTopKeys();
-    const QSet<QString> &modifierChangeKeys();
     // A submenu path tidied: "Undead / Vampire/" is "Undead/Vampire".
     QString groupPath(const QString &group);
     // In replaceOrAdd, the trait it has: every ancestry trait the creature
     // has ({"any ancestry": "stonekin"}).
     inline const QString kAnyAncestry = QStringLiteral("any ancestry");
-    // The ancestry traits, in lower case: the built-in ones (resources/
-    // ancestry-traits.json, from tools/scripts/aon_ancestries.py), homebrew
-    // traits marked "ancestry", and every trait an "any ancestry"
-    // replacement gives (so a homebrew ancestry replaces another).
-    QSet<QString> ancestryTraits();
-
-    // Reads them all again (Homebrew > Reload Homebrew); problems with
-    // homebrew files go to homebrewProblems(). Pointers from modifiers() and
-    // findModifier() no longer hold afterwards.
-    void reloadModifiers();
-    const Modifier *findModifier(const QString &id);
 
     // The ids applied to the monster, in order.
     QStringList appliedModifiers(const Monster &monster);
-    // Replaces them with these, without options.
-    void setAppliedModifiers(Monster &monster, const QStringList &ids);
+    // Replaces them with these, without options (their kinds from
+    // `catalogue`).
+    void setAppliedModifiers(Monster &monster, const QStringList &ids, const Catalogue &catalogue);
     // The choices kept with the applied one at `index` (a dialog's).
     QJsonObject modifierOptions(const Monster &monster, int index);
-    void addAppliedModifier(Monster &monster, const QString &id,
+    // Applies the one with `id` last (its kind, from `catalogue`, is kept
+    // with it).
+    void addAppliedModifier(Monster &monster, const QString &id, const Catalogue &catalogue,
                             const QJsonObject &options = QJsonObject());
     void setModifierOptions(Monster &monster, int index, const QJsonObject &options);
     void moveAppliedModifier(Monster &monster, int from, int to);
@@ -518,25 +502,27 @@ namespace monster
     bool replaceAppliedModifier(Monster &monster, const QString &from, const QString &to);
     void removeAppliedModifier(Monster &monster, int index);
 
+    // Everything below looks the applied ids up in `catalogue`; an id it
+    // doesn't know is skipped.
+
     // For each applied one, whether it changes anything at the level it
-    // comes to (false: outside its levels, or unknown to this build).
-    QList<bool> modifiersInEffect(const Monster &monster);
+    // comes to (false: outside its levels, or not in the catalogue).
+    QList<bool> modifiersInEffect(const Monster &monster, const Catalogue &catalogue);
 
     // The level shown after the applied ones (the display level when one is
     // set), or nullopt if none changes it.
-    std::optional<int> adjustedLevel(const Monster &monster);
+    std::optional<int> adjustedLevel(const Monster &monster, const Catalogue &catalogue);
 
     // The monster with its applied adjustments worked in: numbers, level
     // (as the display level), DCs in ability text, the name's prefix. The
-    // base monster when none are applied (ids this build doesn't know are
-    // skipped).
-    Monster adjusted(const Monster &monster);
+    // base monster when none are applied.
+    Monster adjusted(const Monster &monster, const Catalogue &catalogue);
     // Makes the monster's places for the abilities its adjustments make
     // (Special::generated) match them: places for ones no longer made go,
     // new ones get a place at the end. True if anything changed.
-    bool syncGeneratedSpecials(Monster &monster);
+    bool syncGeneratedSpecials(Monster &monster, const Catalogue &catalogue);
 
     // The same with only the first `count` applied; `level` gets the level
     // they come to (what the next one would see).
-    Monster adjustedUpTo(const Monster &monster, int count, int *level = nullptr);
+    Monster adjustedUpTo(const Monster &monster, const Catalogue &catalogue, int count, int *level = nullptr);
 } // namespace monster

@@ -142,6 +142,9 @@ A folder the app reads **Homebrew** from, which can be switched off without bein
 **Homebrew data folder**:
 The user's default **Homebrew folder**, where new **Homebrew** is saved unless another folder is picked.
 
+**Catalogue**:
+Every **Adjustment or template** and **Domain** the app knows at the moment: the **Built-in** ones and the **Homebrew** ones loaded from the switched-on **Homebrew folders**. Reloading **Homebrew** makes a new one.
+
 **Problem**:
 Something wrong in **Homebrew** or in a **Creature or hazard**'s text, either **To fix before saving** (blocks saving) or **Worth checking** (saves, but may not do what was meant).
 

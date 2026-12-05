@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Model/Catalogue.h"
 #include "Model/Monster.h"
 
 #include <QWidget>
@@ -40,7 +41,8 @@ class MonsterEditor : public QWidget
     Q_OBJECT
 
 public:
-    explicit MonsterEditor(QWidget *parent = nullptr);
+    // `catalogue`: the app's (MainWindow's, which outlives the form).
+    explicit MonsterEditor(const monster::Catalogue &catalogue, QWidget *parent = nullptr);
 
     // The monster to edit, which must outlive the editor or the next call.
     // The form shows it and writes every change straight into it.
@@ -121,6 +123,7 @@ private:
                             int lines);
 
     monster::Monster *monster_ = nullptr;
+    const monster::Catalogue &catalogue_;
     bool loading_ = false;
     // Puts the monster's values in the form; one per field.
     std::vector<std::function<void()>> loaders_;

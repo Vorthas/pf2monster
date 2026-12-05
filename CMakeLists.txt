@@ -21,6 +21,8 @@ add_executable(pf2monster
     src/Model/Adjustments.h
     src/Model/Benchmarks.cpp
     src/Model/Benchmarks.h
+    src/Model/Catalogue.cpp
+    src/Model/Catalogue.h
     src/Model/ChangeLines.cpp
     src/Model/ChangeLines.h
     src/Model/Homebrew.cpp
