@@ -87,31 +87,6 @@ pf2scribe only if the user asks.
   default: only fonts/free embedded) is the pattern to copy.
 - Credit Paizo's ORC notice for GM Core content in the app/README.
 
-## Technical lessons from pf2scribe (they apply to the copied code)
-
-- Qt font engines and FreeType are per thread. Layouts built on a worker
-  thread keep that thread's font engines when painted on the GUI thread. So:
-  one long-lived build thread (QThreadPool max 1, expiry -1), never let it
-  exit while layouts exist, and take `textEngineMutex()` (a fair lock in
-  PageLayout) around anything that reads or paints a background-built
-  layout. PDF export builds on the GUI thread. Breaking this caused
-  segfaults in FreeType.
-- Qt lays out a QTextDocument lazily (about the first 1000 characters, the
-  rest on a timer that never runs here). Any edit after setTextWidth, or any
-  geometry read, needs `doc.documentLayout()->frameBoundingRect(rootFrame)`
-  first, or the end of long text silently disappears. Moving pf2scribe's
-  tab-stop edit before that call was tried and changed the output (213
-  pages became 209): leave Theme::finishLayout's order alone.
-- Font files with bad metadata: FF Good Pro's files all claim regular weight
-  and its italics lack the italic flag, so Qt slants them twice.
-  `hideBrokenInstalledFonts()` (before QApplication) and `fixStyleMetadata()`
-  in Fonts.cpp repair this; keep them.
-- Images: pf2scribe's ImageCache decodes and tints each file once, shared by
-  every layout, decodes in parallel and trims idle images to 128 MB.
-- ThreadSanitizer reports hand-offs through Qt's own thread pool and mutexes
-  as races (Qt isn't built with TSan); judge reports in our code only, and
-  prefer std::mutex in new code so TSan can see it.
-
 ## Testing approach (worked well in pf2scribe)
 
 - Checks: `ctest --test-dir build` (Qt Test, `tests/ModelTests`; build/ has
