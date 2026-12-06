@@ -102,6 +102,10 @@ pf2scribe only if the user asks.
     - builds and stops on any error
     - only runs ctest after a build is completed
     - prints each problem once
+- Architecture changes: run `tools/check.sh` first, then write a regression 
+  test of the behaviour being moved and see it pass on the old code, before changing anything.
+- Expected-output tests (`tests/*/expected/`): when a change to the output is meant, rerun with
+  PF2MONSTER_WRITE_EXPECTED=1 and check the expected file's git diff.
 - Before/after render checks: hash every page image and compare; for text
   changes also check all the text is present (pdftotext), since a pixel
   baseline can share a bug.
