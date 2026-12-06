@@ -30,6 +30,8 @@ cmake --build build -j6
 
 If you have non-free fonts in your `fonts/` directory (see Fonts below), also add `-DPF2MONSTER_EMBED_ALL_FONTS=ON` so they can be included.
 
+You can build and run the tests by running `tools/check.sh` after building the project.
+
 ### Running
 
 Simply run `./build/pf2monster`
@@ -74,17 +76,17 @@ If the Pathfinder-Icons font is not installed, any `:a:`, `:aa:`, `:aaa:`, `:f:`
 
 ### Core Interface
 
-![CoreInterface](docs/CoreInterface.png)
+![CoreInterface](docs/img/CoreInterface.png)
 
 ### Mythic Template Customization
 
-![MythicTemplateCustomization](docs/MythicInterface.png)
+![MythicTemplateCustomization](docs/img/MythicInterface.png)
 
 ### Homebrew Management
 
 To make your own adjustments, templates, road maps, domains and traits, see the Homebrew menu.  These options allow you to specify overrides to the rendered statblock, such as replacing traits, adding bespoke abilities for that adjustment or template, adding new strikes, etc.
 
-![HomebrewAdjustmentsAndTemplates](docs/HomebrewAdjustmentsAndTemplates.png)
+![HomebrewAdjustmentsAndTemplates](docs/img/HomebrewAdjustmentsAndTemplates.png)
 
 ## AI Disclosure
 
