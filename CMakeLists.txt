@@ -23,6 +23,34 @@ add_executable(pf2monster
     src/Model/Benchmarks.h
     src/Model/Catalogue.cpp
     src/Model/Catalogue.h
+    src/Model/Changes/Common.cpp
+    src/Model/Changes/Common.h
+    src/Model/Changes/Identity.cpp
+    src/Model/Changes/Identity.h
+    src/Model/Changes/Strikes.cpp
+    src/Model/Changes/Strikes.h
+    src/Model/Changes/Abilities.cpp
+    src/Model/Changes/Abilities.h
+    src/Model/Changes/Traits.cpp
+    src/Model/Changes/Traits.h
+    src/Model/Changes/Spells.cpp
+    src/Model/Changes/Spells.h
+    src/Model/Changes/Speeds.cpp
+    src/Model/Changes/Speeds.h
+    src/Model/Changes/Defenses.cpp
+    src/Model/Changes/Defenses.h
+    src/Model/Changes/Skills.cpp
+    src/Model/Changes/Skills.h
+    src/Model/Changes/Attributes.cpp
+    src/Model/Changes/Attributes.h
+    src/Model/Changes/Senses.cpp
+    src/Model/Changes/Senses.h
+    src/Model/Changes/Languages.cpp
+    src/Model/Changes/Languages.h
+    src/Model/Changes/Statistics.cpp
+    src/Model/Changes/Statistics.h
+    src/Model/Changes/Recall.cpp
+    src/Model/Changes/Recall.h
     src/Model/ChangeLines.cpp
     src/Model/ChangeLines.h
     src/Model/Homebrew.cpp

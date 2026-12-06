@@ -82,7 +82,7 @@ OptionsDialog::OptionsDialog(const monster::Modifier &modifier, int level, const
 
     // The level after this adjustment, for the items offered from a level.
     int after = level;
-    for (const monster::Modifier::Step &step : modifier.level)
+    for (const monster::Modifier::Step &step : modifier.identity.level)
     {
         if ((!step.min || level >= *step.min) && (!step.max || level <= *step.max))
         {

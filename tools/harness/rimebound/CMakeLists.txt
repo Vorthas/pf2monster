@@ -16,7 +16,7 @@ set(CMAKE_AUTOMOC ON)
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 get_filename_component(P "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
-file(GLOB MODEL ${P}/src/Model/*.cpp)
+file(GLOB MODEL ${P}/src/Model/*.cpp ${P}/src/Model/Changes/*.cpp)
 file(GLOB RULES ${P}/resources/roadmaps/*.json ${P}/resources/adjustments/*.json)
 add_executable(harness main.cpp ${MODEL})
 target_include_directories(harness PRIVATE ${P}/src)

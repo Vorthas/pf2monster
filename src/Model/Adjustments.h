@@ -3,6 +3,21 @@
 
 #pragma once
 
+#include "Model/Changes/Common.h"
+#include "Model/Changes/Identity.h"
+#include "Model/Changes/Strikes.h"
+#include "Model/Changes/Abilities.h"
+#include "Model/Changes/Traits.h"
+#include "Model/Changes/Spells.h"
+#include "Model/Changes/Speeds.h"
+#include "Model/Changes/Defenses.h"
+#include "Model/Changes/Skills.h"
+#include "Model/Changes/Attributes.h"
+#include "Model/Changes/Senses.h"
+#include "Model/Changes/Languages.h"
+#include "Model/Changes/Statistics.h"
+#include "Model/Changes/Recall.h"
+
 #include <QJsonObject>
 #include <QList>
 #include <QSet>
@@ -24,118 +39,9 @@ namespace monster
 
     struct Modifier
     {
-        // A range of levels (the level before the change) and what it gets.
-        struct Step
-        {
-            std::optional<int> min, max;
-            int change = 0;
-        };
-
-        // A statistic of some kind ("fly" Speed, "fire" resistance) whose
-        // amount depends on the level before the change (0: none).
-        struct Typed
-        {
-            QString type;
-            std::vector<Step> steps;
-            // Instead of the steps: the amount from its new level, as in
-            // {=...} text, with `resmin` / `resmax` the resistance table's
-            // ends ("max(1, level)", "resmin").
-            QString expr;
-            // After the amount: "all damage 5 (except force, ghost touch,
-            // spirit, or vitality; double resistance to non-magical)".
-            QString suffix;
-            // Only when this choice is made (see Ability::when).
-            QString when;
-            // Neither steps nor expr: an entry without an amount, added as
-            // written ("strigoi weaknesses").
-            bool plain() const { return steps.empty() && expr.isEmpty(); }
-        };
-
-        // A Speed worked out from its other Speeds (Amphibious: swim Speed
-        // half its land Speed).
-        struct DerivedSpeed
-        {
-            QString type;        // "swim", or "land"
-            QString from;        // "land", "swim", ... or "fastest"
-            bool half = false;   // rounded down to a multiple of 5
-            int min = 5;
-            bool onlyIfMissing = true; // else raised to it if smaller
-            QString when;              // only when this choice is made
-        };
-
-        // An ability it adds to the statblock. Its text can hold text
-        // placeholders ({Name}, {level}, {=level / 2}, {opt:key}, ...): see
-        // Model/StatblockText.h, and docs/CustomData.md ("Text
-        // placeholders") for the full list users read.
-        // The traits and name can hold them too ("arcane,
-        // {opt:energy|lower}", "Curse of the Were{opt:animal|lower}"); a
-        // trait that comes out empty is left out.
-        // Not added if the creature has an ability of that name already
-        // (Reactive Strike, or the user's own Energy Wave).
-        struct Ability
-        {
-            QString key; // unique within the adjustment
-            QString name;
-            QString type;    // general, defense, offense
-            QString actions; // none, one, two, three, "one to three", ..., free, reaction
-            QString traits;
-            QString description;
-            // Only when this choice is made: "abilities:stench" (picked),
-            // "skills:diplomacy" (chosen), "primaryExtreme" (ticked); "a&b"
-            // for both; "!fullText" when it isn't.
-            QString when;
-        };
-
-        // A Strike it adds (Mutant's marrowlance): the attack and damage of
-        // the creature's best Strike of that type, else the benchmarks for
-        // its level; the damage gets `damageType`.
-        struct MadeStrike
-        {
-            QString key;
-            QString name;
-            // Copied from its "best" Strike of that type (the highest
-            // attack), or its "lowest" one (the least damage: NPC Core's
-            // jaws "deal damage equal to the creature's lowest melee
-            // Strike").
-            QString from = QStringLiteral("best");
-            QString type = QStringLiteral("Ranged");
-            // The type of Strike its numbers are copied from, when not its
-            // own ("Melee": a guardian's laser deals "damage equal to the
-            // creature's lowest melee Strike"). Empty: its own type.
-            QString fromType;
-            QString traits;
-            QString damageType;
-            QString attackBenchmark = QStringLiteral("moderate");
-            QString damageBenchmark = QStringLiteral("low");
-            QString when;
-            // Templates' Strikes:
-            //  from "agile": its agile Strike's damage, else the damage
-            //    table's entry nearest three-quarters of its best Strike's
-            //    (claws); "nonagile": its best non-agile Strike's (jaws);
-            //  attack "best": its best melee Strike's attack (else the
-            //    benchmark).
-            //  `damage`: the damage written out, with {=...} ("{=max(1,
-            //    level / 3)}d8 void"), instead of copying it.
-            //  `extra`: after the damage ("plus Grab"), with {opt:...}.
-            QString damageText;
-            QString extra;
-            // from "nonagile" without one: the damage table's entry nearest
-            // its best Strike's average times this (Werecreature's jaws:
-            // one-third more than its agile Strikes).
-            double fallbackScale = 0;
-            // A reach trait this much longer than its size's (Failed
-            // Prophet's fist: 5).
-            int reachPlus = 0;
-            // Takes the place of its Strike of that name (Failed Prophet's
-            // fist), instead of leaving it be.
-            bool replace = false;
-            // The die its damage uses ("d8"): a copied "2d4+9" becomes
-            // "2d8+9" (serpentfolk fangs from their best Strike).
-            QString die;
-            // If it has a Strike of that name already, that one gets
-            // `extra` and `traits` instead of it being left be.
-            bool mergeExtra = false;
-        };
+        // Model/Changes/Common.h's.
+        using Step = changes::Step;
+        using Typed = changes::Typed;
 
         // A choice the options dialog offers (resources/adjustments: "dialog":
         // "options"). Kept in the applied entry's options under `key`: a
@@ -176,10 +82,6 @@ namespace monster
         int order = 1000; // menu order among the built-in ones
         QString kind;   // "adjustment" or "template"
         QString name;   // "Elite"
-        QString prefix; // put before the name in the statblock
-        // Whether % and the abilities' text name it with the prefix too
-        // (false for Elite and Weak: "the guard").
-        bool prefixInText = true;
         QString rules;  // a summary of the rules, for the menu's status tip
         // The submenu it is in ("Elemental"), or empty; submenus can nest
         // ("Undead/Vampire").
@@ -199,236 +101,25 @@ namespace monster
         // and none of those starting with "!" ("!construct"); others it
         // changes nothing for. Empty: any creature.
         QStringList onlyTraits;
-        std::vector<Step> level; // the level change; first match wins
-        int bonus = 0;  // AC, attacks, DCs, saves, Perception, skills
-        int strikeDamage = 0;
-        std::vector<Step> hp;    // HP change by the level before it
-        // Added if missing: traits; languages (only to a creature that has
-        // some); senses ("tremorsense (imprecise) 60 feet", after
-        // Perception); immunities.
-        QStringList traits, languages, senses, immunities;
-        // Added, or raised to this amount if it has a smaller one.
-        std::vector<Typed> speeds, resistances, weaknesses;
-        // A damage type its Strikes gain (Fire): one die of a Strike with
-        // several becomes this type; one with a single die deals 1 more.
-        QString strikeDie;
-        QStringList removeTraits;
-        // Skills set to its highest skill modifier (left out if it has no
-        // skills).
-        QStringList skillsToHighest;
-        std::vector<DerivedSpeed> derivedSpeeds;
-        QString size; // the size it becomes ("tiny"), or empty
-        // Miniature: its lowest-reach melee Strikes get this reach, the
-        // others `reachOthers` ("reach 0 feet" / "reach 5 feet" traits).
-        std::optional<int> reachLowest, reachOthers;
-        std::vector<Ability> abilities;
-        // Attributes raised to at least this ("intelligence": -3).
-        std::vector<std::pair<QString, int>> attributeMin;
-        // "rare": at least rare (a unique one stays); "raise": common ->
-        // uncommon -> rare.
-        QString rarity;
-        // A trait (or the creature type) that becomes another: animal ->
-        // beast.
-        std::vector<std::pair<QString, QString>> replaceTraits;
-        // Sizes it grows by; if that makes it Huge or bigger, its melee
-        // Strikes' reach grows by `growReach` feet.
-        int grow = 0;
-        int growReach = 0;
-        // A sense it has that becomes another (darkvision -> greater
-        // darkvision); `senses` it lacks are added as usual.
-        std::vector<std::pair<QString, QString>> senseUpgrades;
-        // Skills raised to a benchmark for the new level: "high", ..., or
-        // "primary" (high; extreme at 11th level and up when the
-        // "primaryExtreme" choice is ticked) and "secondary" (moderate).
-        std::vector<std::pair<QString, QString>> skillBenchmarks;
-        std::vector<MadeStrike> strikes;
+
+        // What it changes, by part of the statblock (Model/Changes/Common.h
+        // has the table; each part its keys of "changes").
+        changes::Identity identity; // Model/Changes/Identity.h
+        changes::Traits traits; // Model/Changes/Traits.h
+        changes::Statistics statistics; // Model/Changes/Statistics.h
+        changes::Senses senses; // Model/Changes/Senses.h
+        changes::Languages languages; // Model/Changes/Languages.h
+        changes::Skills skills; // Model/Changes/Skills.h
+        changes::Attributes attributes; // Model/Changes/Attributes.h
+        changes::Defenses defenses; // Model/Changes/Defenses.h
+        changes::Speeds speeds; // Model/Changes/Speeds.h
+        changes::Strikes strikes; // Model/Changes/Strikes.h
+        changes::Spells spells; // Model/Changes/Spells.h
+        changes::Abilities abilities; // Model/Changes/Abilities.h
+        changes::Recall recall; // Model/Changes/Recall.h
+
+        // Its choices (the options dialog's).
         std::vector<Choice> choices;
-
-        // NPC Core's keys.
-        // A trait replaced by another, or the other added if it's missing
-        // (an ancestry's: any ancestry -> dwarf, on any NPC); the creature
-        // type too (humanoid -> plant). kAnyAncestry replaces all its
-        // ancestry traits. {"any ancestry": "dwarf"}, or with a condition
-        // {"any ancestry": {"to": "mutant", "when": "mutant"}}: only when
-        // that choice is made (see Ability::when).
-        struct ReplaceOrAdd
-        {
-            QString from, to, when;
-        };
-        std::vector<ReplaceOrAdd> replaceOrAdd;
-        // Languages added even to a creature with none (ancestries).
-        bool languagesAlways = false;
-        // The land Speed: set to `landSet`, raised by `landAdd`, lowered to
-        // `landMax` ("20 feet if higher"), raised to `landMin` ("30 feet if
-        // lower"; Nosferatu: "5 feet or to 30 feet, whichever is higher").
-        std::optional<int> landSet, landAdd, landMax, landMin;
-        QStringList items; // added to its Items if missing
-        // Statistics changed by an amount when it has them (Will -1,
-        // Athletics -2).
-        std::vector<std::pair<QString, int>> statChanges;
-        // A Lore skill by name ("Labor Lore", or "{opt:lore}"): raised to a
-        // benchmark of the new level, or to its highest skill modifier
-        // ("highest"). Uses a Lore row of that name, else an empty one,
-        // else a new one.
-        struct Lore
-        {
-            QString name;
-            QString benchmark;
-        };
-        std::vector<Lore> lores;
-        // A skill it gains if it has none: at `benchmark` for the new level,
-        // or `better` when the attribute `ifHigh` is high or extreme for it
-        // (Retired: Deception moderate, high with high Charisma). `note`
-        // goes in the skill's note, with {+N} for its modifier plus N
-        // ("+16 to hide its identity").
-        struct NewSkill
-        {
-            QString skill;
-            QString benchmark;
-            QString ifHigh;
-            QString better;
-            QString note;
-        };
-        std::vector<NewSkill> newSkills;
-        // Strikes renamed and retyped (Lizardfolk: fist -> claw, slashing
-        // instead of bludgeoning).
-        struct Rename
-        {
-            QString from, name, damageFrom, damageTo;
-        };
-        std::vector<Rename> renameStrikes;
-
-        // Templates' keys.
-        // Left out of `bonus`: "perception", "dcs" (several templates list
-        // only some of the statistics).
-        QStringList bonusSkip;
-        int spellBonus = 0; // spell DCs and spell attacks (Lich)
-        // Loses the traits of its life: human, humanoid and the ancestry
-        // traits; a creature type among them becomes `livingType`.
-        bool removeLiving = false;
-        QString livingType;
-        // After its HP, as Paizo prints them: "void healing", or a typed
-        // amount ("fast healing" 7).
-        QStringList hpAbilities;
-        std::vector<Typed> hpAmounts;
-        QString saveNote; // added to the saves' note
-        // Traits its Strikes gain: all of them, melee ones (its own new
-        // Strikes too).
-        QStringList strikeTraitsAll, strikeTraitsMelee;
-        // Added to each Strike's damage ("plus 1d6 {opt:energy}"), its own
-        // new Strikes' too. The text can hold what an ability's can, worked
-        // out at its new level: "plus {steps|1d6|10=2d6|16=3d6} void".
-        QString strikeDamageAll, strikeDamageMelee;
-        // Added to the Strikes whose damage is of that type ("piercing" ->
-        // "plus serpentfolk venom"); joined to a rider it has already
-        // ("plus Grab and serpentfolk venom").
-        std::vector<std::pair<QString, QString>> strikeDamageByType;
-        // After the languages' semicolon, added if missing or raised to
-        // this amount ("telepathy 100 feet"), even to a creature without
-        // languages.
-        QStringList languageExtras;
-        // Languages it loses, before this one's own are added: "all" (every
-        // one, and everything after the semicolon: telepathy too) or names
-        // ("Common"; "telepathy" takes "telepathy 100 feet").
-        QStringList removeLanguages;
-        // Immunities it loses ("fire"; "fire" also takes "fire (except
-        // magical)"), each only when its `when` is made; before this one's
-        // immunities, resistances and weaknesses, so a weakness to fire can
-        // replace an immunity to it.
-        std::vector<Typed> removeImmunities;
-        // DCs in the texts of the abilities it already has, raised or
-        // lowered (Sporeborn: -2). For each ability the first entry that
-        // fits wins: its `when` is made and, with `match`, one of those
-        // words is among the ability's traits or starts a word of its name
-        // ("spore" fits Emit Spores). Spell DCs are spellBonus's.
-        struct AbilityDcs
-        {
-            int change = 0;
-            QStringList match;
-            QString when;
-        };
-        std::vector<AbilityDcs> abilityDcs;
-        // Innate spells added to a spell list of that name ("Divine
-        // Innate"), made if it has none, with the DC from the spell DC
-        // table at `dc` for its level: "telekinetic haul (x3)" at the rank
-        // "(level + 1) / 2" works out to (as {=...}).
-        struct InnateSpell
-        {
-            QString list;
-            QString spell;
-            QString rank;
-            QString dc = QStringLiteral("high");
-            QString when;
-            // Gets a spell attack too (DC - 8: Divine Warden's divine lance).
-            bool attack = false;
-        };
-        std::vector<InnateSpell> innateSpells;
-        // Rank "cantrip" puts it among the cantrips; dc "own:moderate" is
-        // the highest DC it lists, else the table's.
-
-        // Batch 3's keys.
-        // Attributes set to these (Ghost: Strength -5, Constitution +0).
-        std::vector<std::pair<QString, int>> attributeSet;
-        // The editor's Attributes lines ("attributes": [{"attribute":
-        // "intelligence", "change": -2, "min": -4}, ...]): set to `set`, or
-        // changed by `change` (when it has a number), with `min` / `max`
-        // stopping a change there; one already past them stays as it is
-        // (Intelligence -5, "-2 (min -4)": still -5).
-        struct AttributeChange
-        {
-            QString attribute; // "intelligence"
-            std::optional<int> set;
-            int change = 0;
-            std::optional<int> min, max;
-        };
-        std::vector<AttributeChange> attributeChanges;
-        // Its land Speed becomes a fly Speed (Ghost: "fly 25 feet").
-        bool landToFly = false;
-        // Its best melee Strike made into another (Ghost's ghostly hand):
-        // renamed, `attack` more, these traits instead of its own, and
-        // its damage type `damageType`.
-        struct ConvertStrike
-        {
-            QString name, traits, damageType;
-            int attack = 0;
-        };
-        std::optional<ConvertStrike> convertStrike;
-        // Its abilities whose name holds `match` ("breath"): renamed (if
-        // the name lacks `rename`), `addDamage` after their first damage
-        // ("plus 4d6 void damage"), `append` after their text, `traits`
-        // added (Ravener's Void Breath). Text can hold {name}, {opt:...}.
-        struct EditAbility
-        {
-            QString match, rename, addDamage, append, traits;
-        };
-        std::vector<EditAbility> editAbilities;
-        // The damage in its aura and area abilities (the aura trait, or
-        // "10-foot emanation", cone, line, burst, cylinder, wall in the
-        // text) half this type (Necromental: "void"): the greater half
-        // keeps its type, "9d6 electricity damage" -> "5d6 electricity and
-        // 4d6 void damage"; "7 fire damage" -> "4 fire and 3 void damage".
-        // Every type but void and vitality; one die, or a flat 1, stays.
-        QString splitAreaDamage;
-        // Domain spells for the domains chosen in `choices` (keys of
-        // "itemsFrom": "domains" choices): each domain's spell, and its
-        // advanced spell from `advancedLevel`, in a focus spell list
-        // `list` with `points` Focus Points (steps by its new level) and
-        // the DC `dc` (as InnateSpell's).
-        struct DomainSpells
-        {
-            QStringList choices;
-            QString list;
-            int advancedLevel = 0;
-            std::vector<Step> points;
-            QString dc;
-        };
-        std::optional<DomainSpells> domainSpells;
-        // Recall Knowledge (when its choice is made): the DC at this
-        // difficulty instead of its rarity's, and more skills (Rumored
-        // Cryptid's Creature Obscura: incredibly hard, Society or a Lore).
-        QString recallDifficulty;
-        QStringList recallSkills;
-        QString recallWhen;
     };
 
     // A domain from resources/domains.json: its domain spell and advanced

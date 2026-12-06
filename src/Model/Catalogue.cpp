@@ -326,7 +326,7 @@ namespace monster
         // The traits an "any ancestry" replacement gives.
         void addGivenAncestries(const Modifier &m, QSet<QString> &set)
         {
-            for (const auto &[from, to, when] : m.replaceOrAdd)
+            for (const auto &[from, to, when] : m.traits.replaceOrAdd)
             {
                 if (from.compare(kAnyAncestry, Qt::CaseInsensitive) == 0 && !to.trimmed().isEmpty())
                 {

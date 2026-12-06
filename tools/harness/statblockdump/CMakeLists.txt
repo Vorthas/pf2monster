@@ -15,7 +15,7 @@ set(CMAKE_AUTOMOC ON)
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 get_filename_component(P "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
-file(GLOB MODEL CONFIGURE_DEPENDS ${P}/src/Model/*.cpp)
+file(GLOB MODEL CONFIGURE_DEPENDS ${P}/src/Model/*.cpp ${P}/src/Model/Changes/*.cpp)
 file(GLOB RENDERING CONFIGURE_DEPENDS ${P}/src/Rendering/*.cpp)
 file(GLOB RULES CONFIGURE_DEPENDS ${P}/resources/roadmaps/*.json ${P}/resources/adjustments/*.json)
 add_executable(statblockdump main.cpp ${MODEL} ${RENDERING})

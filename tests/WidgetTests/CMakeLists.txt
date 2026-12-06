@@ -6,7 +6,7 @@
 # target stays as it is.
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
-file(GLOB PF2MONSTER_WIDGET_TEST_MODEL_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/Model/*.cpp")
+file(GLOB PF2MONSTER_WIDGET_TEST_MODEL_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/Model/*.cpp" "${CMAKE_SOURCE_DIR}/src/Model/Changes/*.cpp")
 file(GLOB PF2MONSTER_WIDGET_TEST_RULES CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/resources/roadmaps/*.json"
     "${CMAKE_SOURCE_DIR}/resources/adjustments/*.json")
