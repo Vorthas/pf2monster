@@ -5,7 +5,7 @@ Pathfinder 2e creature builder. **Read `PF2eMonsterBuilderPlan.txt`
 first**: its STATUS board says what's done and open, then the rules by
 topic; the dated history is in `tools/PlanHistory.txt`.
 `PF2MonsterBuilderWebsite.png` is a screenshot of the website being copied.
-Reference files for Claude live in `.claude/references/` (e.g. `GLOSSARY.md`, the project's domain terms; it stands in for a root `GLOSSARY.md`): read what's relevant there.
+The domain glossary is GLOSSARY.md (root); docs/adr/ has none yet.
 
 Names: application "Monster Builder for Pathfinder 2e", binary/CMake target
 `pf2monster`, repository `PF2MonsterBuilder`, this folder
@@ -97,6 +97,11 @@ pf2scribe only if the user asks.
   `tools/harness/rimebound/run.sh <scratch>`, diffed against
   `tools/baselines/`. New one-off harnesses: offscreen
   (`QT_QPA_PLATFORM=offscreen`), in the scratch folder.
+- Ensure the test runs on the actual newly built binary and not an old stale build
+  Use `tools/check.sh` to handle this, which will do the following:
+    - builds and stops on any error
+    - only runs ctest after a build is completed
+    - prints each problem once
 - Before/after render checks: hash every page image and compare; for text
   changes also check all the text is present (pdftotext), since a pixel
   baseline can share a bug.
