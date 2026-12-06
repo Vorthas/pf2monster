@@ -11,66 +11,17 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets)
 
+# The Model sources, shared with the tests and harnesses.
+include(cmake/ModelSources.cmake)
+
 add_executable(pf2monster
     src/main.cpp
     src/Appearance.cpp
     src/Appearance.h
     src/MainWindow.cpp
     src/MainWindow.h
-    src/Model/Adjustments.cpp
-    src/Model/Adjustments.h
-    src/Model/Benchmarks.cpp
-    src/Model/Benchmarks.h
-    src/Model/Catalogue.cpp
-    src/Model/Catalogue.h
-    src/Model/Changes/Common.cpp
-    src/Model/Changes/Common.h
-    src/Model/Changes/Identity.cpp
-    src/Model/Changes/Identity.h
-    src/Model/Changes/Strikes.cpp
-    src/Model/Changes/Strikes.h
-    src/Model/Changes/Abilities.cpp
-    src/Model/Changes/Abilities.h
-    src/Model/Changes/Traits.cpp
-    src/Model/Changes/Traits.h
-    src/Model/Changes/Spells.cpp
-    src/Model/Changes/Spells.h
-    src/Model/Changes/Speeds.cpp
-    src/Model/Changes/Speeds.h
-    src/Model/Changes/Defenses.cpp
-    src/Model/Changes/Defenses.h
-    src/Model/Changes/Skills.cpp
-    src/Model/Changes/Skills.h
-    src/Model/Changes/Attributes.cpp
-    src/Model/Changes/Attributes.h
-    src/Model/Changes/Senses.cpp
-    src/Model/Changes/Senses.h
-    src/Model/Changes/Languages.cpp
-    src/Model/Changes/Languages.h
-    src/Model/Changes/Statistics.cpp
-    src/Model/Changes/Statistics.h
-    src/Model/Changes/Recall.cpp
-    src/Model/Changes/Recall.h
-    src/Model/ChangeLines.cpp
-    src/Model/ChangeLines.h
-    src/Model/Homebrew.cpp
-    src/Model/Homebrew.h
-    src/Model/Monster.cpp
-    src/Model/Monster.h
-    src/Model/Mythic.cpp
-    src/Model/Mythic.h
-    src/Model/RecallKnowledge.cpp
-    src/Model/RecallKnowledge.h
-    src/Model/Roadmaps.cpp
-    src/Model/Roadmaps.h
-    src/Model/ScribeExport.cpp
-    src/Model/ScribeExport.h
-    src/Model/StatblockText.cpp
-    src/Model/StatblockText.h
-    src/Model/Tags.cpp
-    src/Model/Tags.h
-    src/Model/TraitNotes.cpp
-    src/Model/TraitNotes.h
+    ${PF2MONSTER_MODEL_SOURCES}
+    ${PF2MONSTER_MODEL_HEADERS}
     src/Rendering/Fonts.cpp
     src/Rendering/Fonts.h
     src/Rendering/ImageCache.cpp

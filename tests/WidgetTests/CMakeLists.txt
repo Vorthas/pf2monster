@@ -6,7 +6,7 @@
 # target stays as it is.
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
-file(GLOB PF2MONSTER_WIDGET_TEST_MODEL_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/Model/*.cpp" "${CMAKE_SOURCE_DIR}/src/Model/Changes/*.cpp")
+include("${CMAKE_SOURCE_DIR}/cmake/ModelSources.cmake")
 file(GLOB PF2MONSTER_WIDGET_TEST_RULES CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/resources/roadmaps/*.json"
     "${CMAKE_SOURCE_DIR}/resources/adjustments/*.json")
@@ -17,7 +17,7 @@ function(pf2monster_widget_test name)
     foreach(source ${ARGN})
         list(APPEND widgets "${CMAKE_SOURCE_DIR}/src/Widgets/${source}")
     endforeach()
-    add_executable(${name} ${name}.cpp ${widgets} ${PF2MONSTER_WIDGET_TEST_MODEL_SOURCES})
+    add_executable(${name} ${name}.cpp ${widgets} ${PF2MONSTER_MODEL_SOURCES})
     set_target_properties(${name} PROPERTIES AUTOMOC ON)
     target_include_directories(${name} PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(${name} PRIVATE Qt6::Widgets Qt6::Test)

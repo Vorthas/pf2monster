@@ -16,9 +16,9 @@ set(CMAKE_AUTOMOC ON)
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 get_filename_component(P "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
-file(GLOB MODEL ${P}/src/Model/*.cpp ${P}/src/Model/Changes/*.cpp)
+include(${P}/cmake/ModelSources.cmake)
 file(GLOB RULES ${P}/resources/roadmaps/*.json ${P}/resources/adjustments/*.json)
-add_executable(harness main.cpp ${MODEL})
+add_executable(harness main.cpp ${PF2MONSTER_MODEL_SOURCES})
 target_include_directories(harness PRIVATE ${P}/src)
 target_link_libraries(harness PRIVATE Qt6::Widgets)
 qt_add_resources(harness "data" PREFIX "/data" BASE "${P}/resources"

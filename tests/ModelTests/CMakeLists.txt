@@ -4,7 +4,7 @@
 # Tests of src/Model, which has no widgets: each test program compiles the
 # Model sources and the rules data itself, so the app's target stays as it
 # is.
-file(GLOB PF2MONSTER_MODEL_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/Model/*.cpp" "${CMAKE_SOURCE_DIR}/src/Model/Changes/*.cpp")
+include("${CMAKE_SOURCE_DIR}/cmake/ModelSources.cmake")
 file(GLOB PF2MONSTER_TEST_RULES CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/resources/roadmaps/*.json"
     "${CMAKE_SOURCE_DIR}/resources/adjustments/*.json")
