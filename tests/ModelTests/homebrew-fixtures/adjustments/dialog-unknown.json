@@ -1,0 +1,10 @@
+{
+    "format": 1,
+    "kind": "adjustment",
+    "id": "odd-dialog",
+    "name": "Odd Dialog",
+    "dialog": "Options",
+    "changes": {
+        "traits": ["fey"]
+    }
+}

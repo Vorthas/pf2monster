@@ -1,0 +1,10 @@
+{
+    "format": 1,
+    "kind": "adjustment",
+    "id": "fake-mythic",
+    "name": "Fake Mythic",
+    "dialog": "mythic",
+    "changes": {
+        "traits": ["mythic"]
+    }
+}

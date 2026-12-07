@@ -1144,7 +1144,7 @@ void MonsterEditor::rebuildModifiers()
         QString text = modifier ? monster::shownName(*modifier) : tr("%1 (not in this version)").arg(ids[i]);
         if (const monster::MythicTemplate *t = monster::findMythicTemplate(
                 monster::modifierOptions(*monster_, i).value(QStringLiteral("template")).toString());
-            t && modifier && modifier->dialog == QLatin1String("mythic"))
+            t && modifier && monster::isMythic(*modifier))
         {
             text = tr("%1 (%2)").arg(monster::shownName(*modifier), t->name);
         }
@@ -1774,7 +1774,7 @@ QWidget *MonsterEditor::generatedRow(const monster::Special &place)
         layout->addWidget(body);
     }
     row->setEnabled(false);
-    const bool mythic = !place.generated.contains(QLatin1Char(':'));
+    const bool mythic = monster::madeByMythic(place.generated);
     row->setToolTip(mythic ? tr("Made by Mythic: change it in Creature or Hazard > Adjustments > Mythic... It can be "
                                 "moved among the other abilities.")
                            : tr("Made by the %1 adjustment: removing the adjustment removes it. It can "

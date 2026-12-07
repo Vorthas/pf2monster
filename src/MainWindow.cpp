@@ -7,6 +7,7 @@
 #include "Model/Adjustments.h"
 #include "Model/Benchmarks.h"
 #include "Model/Homebrew.h"
+#include "Model/Mythic.h"
 #include "Model/Roadmaps.h"
 #include "Model/ScribeExport.h"
 #include "Model/TraitNotes.h"
@@ -1306,7 +1307,7 @@ void MainWindow::fillModifierMenus()
             {
                 continue;
             }
-            if (m.dialog == QLatin1String("mythic"))
+            if (monster::isMythic(m))
             {
                 adjustmentMenu->addAction(m.name + QStringLiteral("..."), this, [this] { editMythic(); })
                     ->setStatusTip(statusTipOf(m));
@@ -1478,7 +1479,7 @@ void MainWindow::editModifier(int index)
     {
         return;
     }
-    if (modifier->dialog == QLatin1String("mythic"))
+    if (monster::isMythic(*modifier))
     {
         editMythic(index);
     }
@@ -1529,7 +1530,7 @@ void MainWindow::editMythic(int index)
     const QStringList ids = monster::appliedModifiers(monster_);
     if (index < 0)
     {
-        index = static_cast<int>(ids.indexOf(QStringLiteral("mythic"))); // one per creature
+        index = static_cast<int>(ids.indexOf(monster::mythicId())); // one per creature
     }
     // The dialog sees the creature as Mythic will: after those before it.
     int level = 0;
@@ -1549,7 +1550,7 @@ void MainWindow::editMythic(int index)
     }
     else
     {
-        monster::addAppliedModifier(monster_, QStringLiteral("mythic"), catalogue_, dialog.options());
+        monster::addAppliedModifier(monster_, monster::mythicId(), catalogue_, dialog.options());
     }
     monster::syncGeneratedSpecials(monster_, catalogue_); // its abilities' places in the form
     if (monster_.toJson() == before.toJson())

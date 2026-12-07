@@ -252,6 +252,17 @@ namespace monster
             {
                 problem(keyOf(p.key), p.message);
             }
+            // Only the built-in Mythic has a dialog of its own; a homebrew
+            // one opens the options dialog or none (the user, 2026-12-06).
+            const QString dialog = root.value(QStringLiteral("dialog")).toString();
+            const bool dialogKnown = dialog.isEmpty() || dialog == QLatin1String("options");
+            if (!dialogKnown)
+            {
+                problem(QStringLiteral("dialog"),
+                        QStringLiteral("\"dialog\" can only be \"options\" (an options dialog for its "
+                                       "choices) or left out; \"%1\" is ignored, so it's added as it is")
+                            .arg(dialog));
+            }
             if (!usable)
             {
                 return std::nullopt;
@@ -259,6 +270,10 @@ namespace monster
             Modifier m = modifierFromJson(root, domains);
             m.id = kHomebrewPrefix + id;
             m.file = path;
+            if (!dialogKnown)
+            {
+                m.dialog.clear();
+            }
             return m;
         }
 

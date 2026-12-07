@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Vorthas
 
 #include "Model/Mythic.h"
+#include "Model/Adjustments.h"
 
 #include "Model/Benchmarks.h"
 #include "Model/Monster.h"
@@ -301,6 +302,26 @@ namespace monster
             .toBool(trimmed.isEmpty() || trimmed.at(0).isLower());
     }
 
+    QString mythicId()
+    {
+        return QStringLiteral("mythic");
+    }
+
+    bool isMythic(const Modifier &modifier)
+    {
+        return modifier.dialog == QLatin1String("mythic");
+    }
+
+    bool madeByMythic(const QString &generatedKey)
+    {
+        return !generatedKey.isEmpty() && !generatedKey.contains(QLatin1Char(':'));
+    }
+
+    bool leadsItsSection(const QString &generatedKey)
+    {
+        return generatedKey == QLatin1String("mythic-power");
+    }
+
     QString mythicCalled(const QJsonObject &options)
     {
         return options.value(QStringLiteral("callIt")).toString().trimmed();
@@ -471,10 +492,15 @@ namespace monster
                                : resistances == 1     ? level / 2
                                                       : 0;
 
-        // The mythic trait, and the lines Paizo writes them in.
+        // The mythic trait, and the lines Paizo writes them in; capitalized
+        // in the trait row like the traits other adjustments add.
         if (!m.traits.contains(QLatin1String("mythic"), Qt::CaseInsensitive))
         {
             addToList(m.traits, QStringLiteral("mythic"));
+        }
+        if (!m.addedTraits.contains(QLatin1String("mythic"), Qt::CaseInsensitive))
+        {
+            m.addedTraits << QStringLiteral("mythic");
         }
         if (!resilient.isEmpty())
         {

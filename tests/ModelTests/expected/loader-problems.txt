@@ -1,12 +1,16 @@
 == loaded
   all-raises-speeds.json
-  clean.json
-  names-and-keys-missing.json
+  clean.json (dialog: options)
+  dialog-mythic.json
+  dialog-unknown.json
+  names-and-keys-missing.json (dialog: options)
   skills-and-steps.json
   typos.json
-  when-names-nothing.json
+  when-names-nothing.json (dialog: options)
 == problems
   <homebrew>/adjustments/all-raises-speeds.json, line 7, column 9: "speeds": "all" can only lower its Speeds ("all -10"); it can't raise them.
+  <homebrew>/adjustments/dialog-mythic.json, line 6, column 5: "dialog" can only be "options" (an options dialog for its choices) or left out; "mythic" is ignored, so it's added as it is
+  <homebrew>/adjustments/dialog-unknown.json, line 6, column 5: "dialog" can only be "options" (an options dialog for its choices) or left out; "Options" is ignored, so it's added as it is
   <homebrew>/adjustments/names-and-keys-missing.json, line 7, column 5: A choice needs a key (what "Only when" names).
   <homebrew>/adjustments/names-and-keys-missing.json, line 10, column 5: Each ability needs a name.
   <homebrew>/adjustments/no-id.json: it needs an "id" (a short name without spaces, like "custom-stonekin"), so this file wasn't loaded

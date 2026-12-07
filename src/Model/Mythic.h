@@ -22,6 +22,24 @@
 namespace monster
 {
     struct Monster;
+    struct Modifier;
+
+    // What the rest of the app asks about Mythic, so only this module knows
+    // its id, its own dialog, its abilities' keys and their order.
+
+    // The Mythic entry's id: one per creature.
+    QString mythicId();
+    // Whether this adjustment is Mythic (chosen in its own dialog, worked
+    // in by applyMythic(), not by the Changes parts). Only the built-in one
+    // is: a homebrew file's "dialog" can only be "options" (Catalogue).
+    bool isMythic(const Modifier &modifier);
+    // Whether Mythic made the special ability with this generated key
+    // ("mythic-power"); the others' keys are "<adjustment>:<ability>".
+    bool madeByMythic(const QString &generatedKey);
+    // Whether this ability leads its section of the statblock: Mythic Power,
+    // with the actions that use its points under it, comes first among the
+    // offensive abilities, as War of Immortals prints it.
+    bool leadsItsSection(const QString &generatedKey);
 
     struct MythicTemplate
     {

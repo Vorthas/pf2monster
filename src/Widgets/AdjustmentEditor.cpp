@@ -8,6 +8,7 @@
 #include "Model/ChangeLines.h"
 #include "Model/Homebrew.h"
 #include "Model/Monster.h"
+#include "Model/Mythic.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -1972,7 +1973,7 @@ QStringList AdjustmentEditor::builtInNames() const
     for (const monster::Modifier &m : catalogue_.modifiers())
     {
         // Mythic has its own dialog, which the form can't edit.
-        if (m.file.isEmpty() && m.dialog != QLatin1String("mythic"))
+        if (m.file.isEmpty() && !monster::isMythic(m))
         {
             names << (m.kind == QLatin1String("template") ? m.name + tr(" (template)") : m.name);
         }

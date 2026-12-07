@@ -158,7 +158,7 @@ namespace monster::changes
         const Modifier &mod = c.mod;
         const ChoiceText &choice = c.choice;
         // Before its abilities, which name the creature with it.
-        const bool prefixed = mod.dialog != QLatin1String("mythic") || mythicPrefixName(name, options);
+        const bool prefixed = !isMythic(mod) || mythicPrefixName(name, options);
         // "Were{opt:animal|lower}" -> "Werewolf".
         QString prefix = part.prefix;
         if (prefix.contains(QLatin1String("{opt:")))

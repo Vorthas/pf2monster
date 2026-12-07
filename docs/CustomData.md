@@ -311,7 +311,7 @@ folder to see how each part is typed in the form.
 | `optional` | What the GM does by hand; a grey note under it in the form. |
 | `appliesTo` | `{"min": 3, "max": 20}`: the creature levels it works at (the level so far, before this one's change). `"traits": ["elemental", "dragon"]`: only creatures with one of these traits (the creature type counts, and so do traits given by adjustments applied before it). A trait starting with `!` leaves those creatures out: `["!elemental", "!construct"]` is any creature but elementals and constructs. Outside them it changes nothing and the form says so. |
 | `order` | Its place in the menu among the others (built-in ones use numbers up to about 150; homebrew without it goes after them). |
-| `dialog` | `"options"` when it has `choices` (the options dialog opens when it's applied). The editor sets it for you. |
+| `dialog` | `"options"` when it has `choices` (the options dialog opens when it's applied), else left out. The editor sets it for you. Any other value is ignored, with a Problem (only the built-in Mythic has a dialog of its own). |
 | `changes` | What it changes; see [Changes](#changes). |
 | `abilities` | Abilities it gives; see [Abilities](#abilities). |
 | `strikes` | Strikes it gives; see [Strikes](#strikes). |

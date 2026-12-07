@@ -7,6 +7,7 @@
 #include "Model/Benchmarks.h"
 #include "Model/Catalogue.h"
 #include "Model/Monster.h"
+#include "Model/Mythic.h"
 #include "Model/RecallKnowledge.h"
 #include "Model/ShownStat.h"
 #include "Model/StatblockContent.h"
@@ -454,8 +455,7 @@ namespace monster
             // prints them ("Earth Mythic Undead Unholy"), whatever order
             // they were typed in. Those adjustments add ("mythic", "fire")
             // are capitalized like the rest.
-            QStringList added{QStringLiteral("mythic")};
-            added += m.addedTraits;
+            const QStringList &added = m.addedTraits;
             for (qsizetype at = others; at < row.size(); ++at)
             {
                 if (added.contains(row[at], Qt::CaseInsensitive))
@@ -798,7 +798,7 @@ namespace monster
             }
             const bool defense = QLatin1String(type) == QLatin1String("defense");
             auto rank = [defense](const Special *s) {
-                if (s->generated == QLatin1String("mythic-power"))
+                if (leadsItsSection(s->generated))
                 {
                     return 0;
                 }

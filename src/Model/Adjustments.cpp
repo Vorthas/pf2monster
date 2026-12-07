@@ -372,7 +372,7 @@ namespace monster
             const ChoiceText choice = [&choicesOf, &options, &level](const QString &key) {
                 return choiceText(choicesOf, options, key, level);
             };
-            if (mod.dialog == QLatin1String("mythic"))
+            if (isMythic(mod))
             {
                 applyMythic(m, options, level, kCallIt, kCallItCapital);
             }
@@ -532,10 +532,10 @@ namespace monster
 
     QString generatedSource(const QString &generatedKey, const Catalogue &catalogue)
     {
-        // "amphibious:drag-along", "homebrew:custom-stonekin:drag-along"; Mythic's
-        // keys have no prefix.
+        // "amphibious:drag-along", "homebrew:custom-stonekin:drag-along", or
+        // one of Mythic's.
         const qsizetype colon = generatedKey.lastIndexOf(QLatin1Char(':'));
-        const Modifier *m = catalogue.find(colon < 0 ? QStringLiteral("mythic") : generatedKey.left(colon));
+        const Modifier *m = catalogue.find(madeByMythic(generatedKey) ? mythicId() : generatedKey.left(colon));
         return m ? m->name : generatedKey.left(colon);
     }
 

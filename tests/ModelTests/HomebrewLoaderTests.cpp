@@ -78,7 +78,10 @@ private slots:
         {
             if (!m.file.isEmpty())
             {
-                loaded << QStringLiteral("  %1").arg(QFileInfo(m.file).fileName());
+                // With its dialog, when it has one (only "options" is kept).
+                loaded << (m.dialog.isEmpty()
+                               ? QStringLiteral("  %1").arg(QFileInfo(m.file).fileName())
+                               : QStringLiteral("  %1 (dialog: %2)").arg(QFileInfo(m.file).fileName(), m.dialog));
             }
         }
         loaded.sort();
