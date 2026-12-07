@@ -583,8 +583,10 @@ Formulas (in `{=...}`, `"expr"` and `"rank"`) are whole-number arithmetic,
 rounded down: `+ - * /`, parentheses, `min(a, b)` and `max(a, b)`. They can
 use `level`, the monster's statistics by key (`hp`, `spelldc`, `will`, ...),
 and `resmin` / `resmax` (the resistance table's ends for its level). A
-statistic left empty uses the benchmark value the statblock shows for it,
-as `[hp]` does.
+statistic left empty uses its benchmark value, as `[hp]` does, even one the
+statblock leaves out (an empty skill, the spell DC of a creature without
+spells), so `athletics - 2` works on any creature. A value typed with words
+after it uses its first number (`50 (head)` is 50).
 
 #### Common Formulas
 

@@ -8,6 +8,7 @@
 #include "Model/Catalogue.h"
 #include "Model/Monster.h"
 #include "Model/RecallKnowledge.h"
+#include "Model/ShownStat.h"
 #include "Model/StatblockText.h"
 
 #include <QHash>
@@ -179,33 +180,14 @@ namespace monster
             return stat ? *stat : empty;
         }
 
-        // What the statblock shows for a statistic: its value, or when that's
-        // empty its benchmark's hint (core statistics, see usesHint(); spell
-        // DC and attack while the monster has spells), else `fallback`.
-        QString shown(const Monster &m, const char *key, const QString &fallback,
-                      bool hinted = false)
+        // What the statblock shows for a statistic (shownText()), else
+        // `fallback`. `hinted`: an empty value is its hint even where the
+        // statblock wouldn't fill it (the rituals' DC, without spells).
+        QString shown(const Monster &m, const char *key, const QString &fallback, bool hinted = false)
         {
             const QString statKey = QString::fromLatin1(key);
-            const Stat *stat = m.findStat(statKey);
-            if (stat && !stat->value.isEmpty())
-            {
-                return stat->value.text().trimmed();
-            }
-            if (hinted || usesHint(m, statKey))
-            {
-                if (const Hint h = statHint(m, statKey); h.valid && h.value)
-                {
-                    return QString::number(*h.value);
-                }
-            }
-            return fallback;
-        }
-
-        bool hasSpells(const Monster &m)
-        {
-            return std::any_of(m.spells.begin(), m.spells.end(),
-                               [](const QString &s) { return !s.trimmed().isEmpty(); }) ||
-                   !m.constant.trimmed().isEmpty();
+            const QString text = hinted ? formulaText(m, statKey) : shownText(m, statKey);
+            return text.isEmpty() ? fallback : text;
         }
 
         QString actionIcon(const QString &actions)
@@ -526,12 +508,12 @@ namespace monster
         }
 
         // Half the HP, rounded down (the Broken Threshold is "usually half
-        // the hazard's HP", GM Core); empty when the HP isn't a number.
-        QString halfHp(const QString &hp)
+        // the hazard's HP", GM Core): of its number ("40 (panel)" -> 20,
+        // numberIn()); empty without one.
+        QString halfOfHp(const QString &hp)
         {
-            bool ok = false;
-            const int value = hp.trimmed().toInt(&ok);
-            return ok ? QString::number(static_cast<int>(std::floor(value / 2.0))) : QString();
+            const std::optional<int> value = numberIn(hp);
+            return value ? QString::number(halfOf(*value)) : QString();
         }
 
         // A hazard's statblock entries, as GM Core prints them (plan 13):
@@ -661,7 +643,7 @@ namespace monster
                     if (!hp.trimmed().isEmpty())
                     {
                         const QString threshold = noBt                    ? QString()
-                                                  : bt.trimmed().isEmpty() ? halfHp(hp)
+                                                  : bt.trimmed().isEmpty() ? halfOfHp(hp)
                                                                            : fieldText(bt).simplified();
                         const QString noteText = fieldText(hpNote).simplified();
                         const bool inLabel = noteText.startsWith(QLatin1Char('('));

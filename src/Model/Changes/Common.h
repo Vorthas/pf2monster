@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Model/Monster.h"
+#include "Model/ShownStat.h"
 #include "Model/StatblockText.h"
 
 #include <QJsonObject>
@@ -135,9 +136,6 @@ namespace monster::changes
     // Adds `item` to the list unless an item starting with its first
     // word is there.
     void addMissing(QString &list, const QString &item);
-
-    // The first number in `text` ("fly 30 feet" -> 30), if any.
-    std::optional<int> firstNumber(const QString &text);
 
     // Adds "`type` `amount``unit`" to the list, or raises the amount of
     // the `type` item there if it is smaller ("fire 5" -> "fire 10",

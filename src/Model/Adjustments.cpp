@@ -9,6 +9,7 @@
 #include "Model/Homebrew.h"
 #include "Model/Mythic.h"
 #include "Model/Roadmaps.h"
+#include "Model/ShownStat.h"
 #include "Model/TraitNotes.h"
 #include "Model/Monster.h"
 #include "Model/StatblockText.h"
@@ -210,24 +211,13 @@ namespace monster
             return m.level.number().value_or(0);
         }
 
-        bool hasSpells(const Monster &m)
-        {
-            return std::any_of(m.spells.begin(), m.spells.end(),
-                               [](const QString &s) { return !s.trimmed().isEmpty(); }) ||
-                   !m.constant.trimmed().isEmpty();
-        }
-
-        // Empty values the statblock fills from their hints get the hint's
-        // number, so the changes have something to add to.
+        // Empty values the statblock fills from their hints (showsHint())
+        // get the hint's number, so the changes have something to add to.
         void fillHints(Monster &m)
         {
-            const bool spells = hasSpells(m);
             for (auto &[key, stat] : m.stats)
             {
-                const bool hinted = usesHint(key) ||
-                                    (spells && (key == QLatin1String("spelldc") ||
-                                                key == QLatin1String("spellattack")));
-                if (hinted && stat.value.isEmpty())
+                if (stat.value.isEmpty() && showsHint(m, key))
                 {
                     if (const Hint h = statHint(m, key); h.valid && h.value)
                     {

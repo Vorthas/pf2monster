@@ -166,14 +166,6 @@ namespace monster::changes
         }
     }
 
-    // The first number in `text` ("fly 30 feet" -> 30), if any.
-    std::optional<int> firstNumber(const QString &text)
-    {
-        static const QRegularExpression number(QStringLiteral(R"(\d+)"));
-        const QRegularExpressionMatch match = number.match(text);
-        return match.hasMatch() ? std::optional<int>(match.captured().toInt()) : std::nullopt;
-    }
-
     // Adds "`type` `amount``unit`" to the list, or raises the amount of
     // the `type` item there if it is smaller ("fire 5" -> "fire 10",
     // "fly 20 feet" -> "fly 25 feet"); the rest of that item stays.

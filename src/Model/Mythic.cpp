@@ -5,6 +5,7 @@
 
 #include "Model/Benchmarks.h"
 #include "Model/Monster.h"
+#include "Model/ShownStat.h"
 
 #include <QFile>
 #include <QHash>
@@ -90,26 +91,6 @@ namespace monster
         {
             static const QStringList list{"fortitude", "reflex", "will"};
             return list;
-        }
-
-        // A statistic's number as the statblock shows it (its hint when
-        // empty), or nullopt (an empty skill: untrained).
-        std::optional<int> number(const Monster &m, const QString &key)
-        {
-            const Stat *stat = m.findStat(key);
-            if (!stat)
-            {
-                return std::nullopt;
-            }
-            if (!stat->value.isEmpty())
-            {
-                return stat->value.number();
-            }
-            if (usesHint(key))
-            {
-                return statHint(m, key).value;
-            }
-            return std::nullopt;
         }
 
         QString capitalized(QString text)
@@ -200,7 +181,7 @@ namespace monster
                         }
                     }
                     std::stable_sort(open.begin(), open.end(), [&](const QString &a, const QString &b) {
-                        return number(monster, a).value_or(-99) > number(monster, b).value_or(-99);
+                        return shownNumber(monster, a).value_or(-99) > shownNumber(monster, b).value_or(-99);
                     });
                     for (const QString &save : open)
                     {
@@ -352,7 +333,7 @@ namespace monster
             bySkill << QString::fromLatin1(skill);
         }
         std::stable_sort(bySkill.begin(), bySkill.end(), [&](const QString &a, const QString &b) {
-            return number(monster, a).value_or(-99) > number(monster, b).value_or(-99);
+            return shownNumber(monster, a).value_or(-99) > shownNumber(monster, b).value_or(-99);
         });
         candidates << bySkill;
         QStringList skills;
@@ -529,8 +510,7 @@ namespace monster
 
         // The abilities: defensive ones, then the offensive ones with Mythic
         // Power and its actions.
-        const QString hpText = m.stat(QStringLiteral("hp")).value.text();
-        const int maxHp = m.stat(QStringLiteral("hp")).value.number().value_or(hpText.section(QLatin1Char(' '), 0, 0).toInt());
+        const int half = halfHp(m);
         auto add = [&](const QString &key, QHash<QString, QString> tokens = {}, const QString &under = {}) {
             const MythicAbility *a = findMythicAbility(key);
             if (!a || a->type.isEmpty() || (!full && a->compactOmit))
@@ -539,7 +519,7 @@ namespace monster
             }
             tokens.insert(QStringLiteral("name"), callIt);
             tokens.insert(QStringLiteral("Name"), capitalized(callIt));
-            tokens.insert(QStringLiteral("halfHp"), QString::number(maxHp / 2));
+            tokens.insert(QStringLiteral("halfHp"), QString::number(half));
             Special made = special(*a, full, tokens);
             made.generated = key;
             made.under = under;

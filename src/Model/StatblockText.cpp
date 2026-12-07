@@ -4,6 +4,7 @@
 #include "Model/StatblockText.h"
 #include "Model/Benchmarks.h"
 #include "Model/Monster.h"
+#include "Model/ShownStat.h"
 
 #include <QHash>
 #include <QRegularExpression>
@@ -16,39 +17,6 @@ namespace monster
 {
     namespace
     {
-        // The first number in `text` ("50 (head)" -> 50), if any.
-        std::optional<int> firstNumber(const QString &text)
-        {
-            static const QRegularExpression number(QStringLiteral(R"(\d+)"));
-            const QRegularExpressionMatch match = number.match(text);
-            return match.hasMatch() ? std::optional<int>(match.captured().toInt()) : std::nullopt;
-        }
-
-        // A statistic's number: its value, else its benchmark's.
-        std::optional<int> statNumber(const Monster &m, const QString &key)
-        {
-            const Stat *stat = m.findStat(key);
-            if (!stat)
-            {
-                return std::nullopt;
-            }
-            if (!stat->value.text().trimmed().isEmpty())
-            {
-                // "-1" keeps its sign; text with a number in it ("50
-                // (head)", as {halfHp} always read it) gives that number.
-                if (const std::optional<int> n = stat->value.number())
-                {
-                    return n;
-                }
-                return firstNumber(stat->value.text());
-            }
-            if (const Hint h = statHint(m, key); h.valid && h.value)
-            {
-                return *h.value;
-            }
-            return std::nullopt;
-        }
-
         // A number from the level: "max(2, level)", "(level + 1) / 2". Integer
         // arithmetic, rounded down; nullopt if it can't be read.
         class Expression
@@ -226,7 +194,7 @@ namespace monster
                 {
                     if (monster_->findStat(word))
                     {
-                        return statNumber(*monster_, word);
+                        return formulaNumber(*monster_, word);
                     }
                 }
                 return std::nullopt;
@@ -552,7 +520,7 @@ namespace monster
             else if (inner.startsWith(QLatin1String("statdc:")) && c.monster)
             {
                 // A save's or skill's DC: 10 + its modifier.
-                if (const std::optional<int> n = statNumber(*c.monster, inner.mid(7)))
+                if (const std::optional<int> n = formulaNumber(*c.monster, inner.mid(7)))
                 {
                     w.text = QString::number(10 + *n);
                 }
@@ -729,7 +697,7 @@ namespace monster
         context.level = level;
         context.callIt = callIt;
         context.capital = capital;
-        context.halfHp = statNumber(monster, QStringLiteral("hp")).value_or(0) / 2;
+        context.halfHp = halfHp(monster);
         context.abilityDc = highestAbilityDc(monster).value_or(
             hint(Table::SpellDc, level, QStringLiteral("high")).value.value_or(0));
         return context;
@@ -864,14 +832,7 @@ namespace monster
                 out += found; // unknown: kept as typed
                 continue;
             }
-            QString value = stat->value.text().trimmed();
-            if (value.isEmpty())
-            {
-                if (const Hint h = statHint(monster, key); h.valid && h.value)
-                {
-                    value = QString::number(*h.value);
-                }
-            }
+            const QString value = formulaText(monster, key);
             // Bonuses with their sign, as the statblock shows them; AC, DCs
             // and HP without.
             const std::optional<Table> table = tableFor(key);
