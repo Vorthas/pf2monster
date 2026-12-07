@@ -785,7 +785,7 @@ namespace monster
         return Expression(formula, level, monster).value();
     }
 
-    QString expandReferences(const Monster &monster, const QString &text)
+    QString expandReferences(const Monster &monster, const QString &text, int withoutLevel)
     {
         if (!text.contains(QLatin1Char('%')) && !text.contains(QLatin1Char('[')))
         {
@@ -832,7 +832,7 @@ namespace monster
                 out += found; // unknown: kept as typed
                 continue;
             }
-            const QString value = formulaText(monster, key);
+            const QString value = formulaText(monster, key, withoutLevel);
             // Bonuses with their sign, as the statblock shows them; AC, DCs
             // and HP without.
             const std::optional<Table> table = tableFor(key);
@@ -858,11 +858,13 @@ namespace monster
         eachTextField(monster, [&](QString &field) { field = expandPlaceholders(source, field, spokenName); });
     }
 
-    void expandReferencesInFields(Monster &monster, const QString &spokenName)
+    void expandReferencesInFields(Monster &monster, const QString &spokenName, int withoutLevel)
     {
         Monster source = monster;
         source.name = spokenName;
-        eachTextField(monster, [&source](QString &field) { field = expandReferences(source, field); });
+        eachTextField(monster, [&source, withoutLevel](QString &field) {
+            field = expandReferences(source, field, withoutLevel);
+        });
     }
 
     QString withSign(const QString &value)

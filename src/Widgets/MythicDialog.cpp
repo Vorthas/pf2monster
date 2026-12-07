@@ -124,9 +124,13 @@ MythicDialog::MythicDialog(const monster::Monster &monster, int level, const QJs
                                "for a proper name such as \"Sziskazha\""));
     prefixName_->setChecked(monster::mythicPrefixName(name_, options_));
     textLayout->addRow(prefixName_);
-    callIt_ = new QLineEdit(monster::mythicCallIt(name_, options_));
-    callIt_->setToolTip(tr("How the abilities' text names the creature: \"the mythic ogre boss\", "
-                           "or a proper name such as \"Sziskazha\""));
+    // Empty: its Spoken name, as the other adjustments' abilities use
+    // (with every prefix: "the mythic vampire ogre boss").
+    callIt_ = new QLineEdit(monster::mythicCalled(options_));
+    callIt_->setPlaceholderText(tr("its name in the statblock's text, e.g. \"the mythic ogre boss\""));
+    callIt_->setToolTip(tr("How Mythic's abilities name the creature. Empty: as the other "
+                           "abilities do (\"the mythic ogre boss\", or a proper name such as "
+                           "\"Sziskazha\"); type a name to use that instead."));
     textLayout->addRow(tr("Called"), callIt_);
     layout->addWidget(textBox);
 
@@ -322,9 +326,8 @@ QJsonObject MythicDialog::options() const
     result.insert(QStringLiteral("fullText"), fullText_->isChecked());
     result.insert(QStringLiteral("prefixName"), prefixName_->isChecked());
     result.insert(QStringLiteral("earlyPoints"), level_ < 4 && earlyPoints_->isChecked());
-    // Kept only when it differs from the default, so a renamed monster
-    // follows.
-    if (callIt_->text().trimmed() == monster::mythicCallIt(name_, QJsonObject()))
+    // Kept only when typed, so a renamed monster follows.
+    if (callIt_->text().trimmed().isEmpty())
     {
         result.remove(QStringLiteral("callIt"));
     }

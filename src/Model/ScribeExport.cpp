@@ -9,6 +9,7 @@
 #include "Model/Monster.h"
 #include "Model/RecallKnowledge.h"
 #include "Model/ShownStat.h"
+#include "Model/StatblockContent.h"
 #include "Model/StatblockText.h"
 
 #include <QHash>
@@ -183,10 +184,12 @@ namespace monster
         // What the statblock shows for a statistic (shownText()), else
         // `fallback`. `hinted`: an empty value is its hint even where the
         // statblock wouldn't fill it (the rituals' DC, without spells).
-        QString shown(const Monster &m, const char *key, const QString &fallback, bool hinted = false)
+        // Hints with Proficiency without Level's level taken off.
+        QString shown(const StatblockContent &c, const char *key, const QString &fallback, bool hinted = false)
         {
             const QString statKey = QString::fromLatin1(key);
-            const QString text = hinted ? formulaText(m, statKey) : shownText(m, statKey);
+            const QString text = hinted ? formulaText(c.monster, statKey, c.withoutLevel)
+                                        : shownText(c.monster, statKey, c.withoutLevel);
             return text.isEmpty() ? fallback : text;
         }
 
@@ -521,8 +524,9 @@ namespace monster
         // Hardness and HP, the reactions; a rule and the Routine, Speed,
         // Strikes and actions (complex hazards, or any with a Routine); a
         // rule and Reset. Abilities keep the order they're listed in.
-        QStringList hazardEntries(const Monster &m)
+        QStringList hazardEntries(const StatblockContent &content)
         {
+            const Monster &m = content.monster;
             const Hazard &hz = m.hazard;
             QStringList entries;
             auto specialsOf = [&](const char *type) {
@@ -548,7 +552,7 @@ namespace monster
             // control panel", "(or -10 ..."), one starting with "," or ";"
             // as typed, anything else after "; " ("DC 22 (expert) to notice
             // the water spouts").
-            const QString stealth = shown(m, "stealth", QString());
+            const QString stealth = shown(content, "stealth", QString());
             if (!stealth.isEmpty())
             {
                 QString line = QStringLiteral("**Stealth** ") +
@@ -596,7 +600,7 @@ namespace monster
                 if (hz.defenses.contains(QLatin1String(key)))
                 {
                     saves << QStringLiteral("**%1** %2%3").arg(QLatin1String(label),
-                                                               withSign(shown(m, key, QStringLiteral("0"))),
+                                                               withSign(shown(content, key, QStringLiteral("0"))),
                                                                note(statOf(m, key).note));
                 }
             }
@@ -606,7 +610,7 @@ namespace monster
                 const QString acLead = hz.acLabel.trimmed().isEmpty()
                                            ? QString()
                                            : capitalized(fieldText(hz.acLabel).simplified()) + QLatin1Char(' ');
-                defense << QStringLiteral("**%1AC** %2%3").arg(acLead, shown(m, "ac", QStringLiteral("0")),
+                defense << QStringLiteral("**%1AC** %2%3").arg(acLead, shown(content, "ac", QStringLiteral("0")),
                                                                note(statOf(m, "ac").note));
             }
             if (!saves.isEmpty())
@@ -671,7 +675,7 @@ namespace monster
                         }
                     }
                 };
-                addPart(m.mainPart, m.hardness, shown(m, "hp", QString()),
+                addPart(m.mainPart, m.hardness, shown(content, "hp", QString()),
                         statOf(m, "hp").note, hz.bt, hz.noBt);
                 for (const HpPart &part : m.hpParts)
                 {
@@ -756,155 +760,20 @@ namespace monster
             return entries;
         }
 
-        // GM Core's Proficiency without Level: the level the statblock shows
-        // taken off each statistic that includes a proficiency bonus (and,
-        // through withoutLevel, their hints and Recall Knowledge). Values
-        // that aren't a number stay as typed; so does an empty Strike
-        // attack. Level 0 and below change nothing (Archives of Nethys'
-        // level -1 creatures are the same with it on).
-        void takeOffLevel(Monster &m)
-        {
-            const int level = m.showlevel.number().value_or(m.level.number().value_or(0));
-            if (level <= 0)
-            {
-                return;
-            }
-            m.withoutLevel = level;
-            auto lower = [level](Value &value) {
-                if (const std::optional<int> number = value.number())
-                {
-                    value = Value(*number - level);
-                }
-            };
-            QStringList keys{QStringLiteral("perception"), QStringLiteral("ac"),
-                             QStringLiteral("fortitude"),  QStringLiteral("reflex"),
-                             QStringLiteral("will"),       QStringLiteral("spellattack"),
-                             QStringLiteral("spelldc")};
-            for (const char *key : kSkills)
-            {
-                keys << QString::fromLatin1(key);
-            }
-            keys << m.loreKeys();
-            for (auto &[key, stat] : m.stats)
-            {
-                if (keys.contains(key) && !stat.value.isEmpty())
-                {
-                    lower(stat.value);
-                }
-            }
-            for (Strike &strike : m.strikes)
-            {
-                if (!strike.attack.isEmpty())
-                {
-                    lower(strike.attack);
-                }
-            }
-            for (SpellList &list : m.morespells)
-            {
-                for (Stat *stat : {&list.spellattack, &list.spelldc})
-                {
-                    if (!stat->value.isEmpty())
-                    {
-                        lower(stat->value);
-                    }
-                }
-            }
-
-            // The DCs typed in the text ("DC 34 Fortitude", "DC 18
-            // Thievery"), but not flat checks, which have no proficiency
-            // (a d20 against the DC, nothing added): "DC 5 flat check",
-            // "a DC 11 flat check", "flat check DC 15", "flat check (DC
-            // 11)". Before the references are worked out, so "[dc]" isn't
-            // lowered twice.
-            static const QRegularExpression typedDc(QStringLiteral(R"(\bDC (\d+)\b)"));
-            static const QRegularExpression flatAfter(QStringLiteral(R"(^\s*\)?\s*flat\b)"),
-                                                      QRegularExpression::CaseInsensitiveOption);
-            static const QRegularExpression flatBefore(
-                QStringLiteral(R"(\bflat(?:\s+checks?)?\s*(?:\(|against|of|with\s+an?|at)?\s*$)"),
-                QRegularExpression::CaseInsensitiveOption);
-            auto lowerDcs = [level](QString &text) {
-                QString out;
-                qsizetype at = 0;
-                for (auto it = typedDc.globalMatch(text); it.hasNext();)
-                {
-                    const QRegularExpressionMatch match = it.next();
-                    const qsizetype start = match.capturedStart();
-                    const qsizetype from = std::max<qsizetype>(0, start - 40);
-                    if (flatAfter.matchView(QStringView(text).mid(match.capturedEnd())).hasMatch() ||
-                        flatBefore.matchView(QStringView(text).mid(from, start - from)).hasMatch())
-                    {
-                        continue;
-                    }
-                    out += QStringView(text).mid(at, match.capturedStart(1) - at);
-                    out += QString::number(match.captured(1).toInt() - level);
-                    at = match.capturedEnd(1);
-                }
-                if (at > 0)
-                {
-                    text = out + QStringView(text).mid(at);
-                }
-            };
-            for (auto &[key, stat] : m.stats)
-            {
-                lowerDcs(stat.note); // a hazard's "DC 22 (expert) to notice ..."
-            }
-            lowerDcs(m.savenote);
-            for (Special &special : m.specials)
-            {
-                lowerDcs(special.description);
-            }
-            for (Strike &strike : m.strikes)
-            {
-                lowerDcs(strike.damage);
-            }
-            lowerDcs(m.items);
-            lowerDcs(m.constant);
-            for (QString &spells : m.spells)
-            {
-                lowerDcs(spells);
-            }
-            for (SpellList &list : m.morespells)
-            {
-                lowerDcs(list.note);
-                lowerDcs(list.constant);
-                for (QString &spells : list.spells)
-                {
-                    lowerDcs(spells);
-                }
-            }
-            for (QString *field : {&m.hazard.disable, &m.hazard.routine, &m.hazard.reset})
-            {
-                lowerDcs(*field);
-            }
-        }
     } // namespace
 
     QString toScribe(const Monster &input, const Catalogue &catalogue, bool withoutLevel)
     {
-        // The applied adjustments first, then the adjustments' brace
-        // placeholders ({level}, {=level / 2}, {dc:hard}: the user,
-        // 2026-11-15) at the adjusted level, then Proficiency without Level
-        // (which lowers the DCs they made, as it does the ones typed), then
-        // the references and % (in the fields the website works them out
-        // in) from those numbers; % is the name with the adjustments'
-        // prefixes in lower case ("experimental flame drake"), as their
-        // abilities say it. The braces go in the same fields.
-        Monster m = adjusted(input, catalogue);
-        const QString spoken = spokenName(m.name, input.name, catalogue);
-        // In this order: the placeholders see the numbers with the level
-        // in them, the references the ones the statblock shows.
-        expandPlaceholdersInFields(m, spoken);
-        if (withoutLevel)
-        {
-            takeOffLevel(m);
-        }
-        expandReferencesInFields(m, spoken);
+        // What the Statblock shows (StatblockContent), written as Scribe
+        // markdown.
+        StatblockContent content = statblockContent(input, catalogue, withoutLevel);
+        Monster &m = content.monster;
         if (m.isHazard())
         {
             // The description is in the statblock.
             const QString label = m.creature.trimmed().isEmpty() ? QStringLiteral("Hazard")
                                                                  : fieldText(m.creature).simplified();
-            return itemBlock(m, label, hazardEntries(m)).join(QLatin1Char('\n')) + QLatin1Char('\n');
+            return itemBlock(m, label, hazardEntries(content)).join(QLatin1Char('\n')) + QLatin1Char('\n');
         }
 
         const int level = m.level.number().value_or(0);
@@ -967,13 +836,13 @@ namespace monster
         }
         // Recall Knowledge, where Archives of Nethys prints it: above
         // Perception (or with the description, or not at all).
-        const QString recall = QStringLiteral("**Recall Knowledge** ") + recallKnowledgeText(m);
+        const QString recall = QStringLiteral("**Recall Knowledge** ") + recallKnowledgeText(m, content.withoutLevel);
         if (m.recallKnowledge.isEmpty())
         {
             entries << recall;
         }
         const Stat &perception = statOf(m, "perception");
-        const QString perceptionValue = shown(m, "perception", QString());
+        const QString perceptionValue = shown(content, "perception", QString());
         if (!perceptionValue.isEmpty())
         {
             QString line = QStringLiteral("**Perception** %1").arg(withSign(perceptionValue));
@@ -1026,7 +895,7 @@ namespace monster
         {
             const Stat &stat = statOf(m, kAbilities[i]);
             attributes << QStringLiteral("**%1** %2%3").arg(
-                QLatin1String(shortNames[i]), withSign(shown(m, kAbilities[i], QStringLiteral("0"))),
+                QLatin1String(shortNames[i]), withSign(shown(content, kAbilities[i], QStringLiteral("0"))),
                 note(stat.note));
         }
         entries << attributes.join(QStringLiteral(", "));
@@ -1042,12 +911,12 @@ namespace monster
         auto save = [&](const char *label, const char *key) {
             const Stat &stat = statOf(m, key);
             return QStringLiteral("**%1** %2%3").arg(QLatin1String(label),
-                                                     withSign(shown(m, key, QStringLiteral("0"))),
+                                                     withSign(shown(content, key, QStringLiteral("0"))),
                                                      note(stat.note));
         };
         const Stat &ac = statOf(m, "ac");
         QString defense = QStringLiteral("**AC** %1%2; %3, %4, %5")
-                              .arg(shown(m, "ac", QStringLiteral("0")), note(ac.note),
+                              .arg(shown(content, "ac", QStringLiteral("0")), note(ac.note),
                                    save("Fort", "fortitude"), save("Ref", "reflex"),
                                    save("Will", "will"));
         if (!m.savenote.trimmed().isEmpty())
@@ -1080,7 +949,7 @@ namespace monster
         }
         inside << m.hpAbilities;
         QString hpLine = QStringLiteral("**HP** %1%2").arg(
-            shown(m, "hp", QStringLiteral("1")),
+            shown(content, "hp", QStringLiteral("1")),
             labelled(m.hpParts.empty() ? QString() : m.mainPart, inside.join(QStringLiteral(", "))));
         // "**HP** 125, regeneration 20 (deactivated by electricity or fire);
         // **Weaknesses** ...", as Monster Core prints a troll: after
@@ -1156,8 +1025,8 @@ namespace monster
             const bool dcOnly = spellAttack.value.isEmpty() && !spellDc.value.isEmpty();
             entries << spellLine(titleCase(type.isEmpty() ? QStringLiteral("Spells")
                                                           : type + QStringLiteral(" Spells")),
-                                 m.focuspoints, spellDc, shown(m, "spelldc", QString(), spells),
-                                 spellAttack, dcOnly ? QString() : shown(m, "spellattack", QString(), spells),
+                                 m.focuspoints, spellDc, shown(content, "spelldc", QString(), spells),
+                                 spellAttack, dcOnly ? QString() : shown(content, "spellattack", QString(), spells),
                                  QString(), m.spells, m.cantriplevel, m.constant, level);
         }
         for (const SpellList &list : m.morespells)
@@ -1169,7 +1038,7 @@ namespace monster
             {
                 if (const Hint h = hint(Table::SpellDc, level, list.spelldc.benchmark); h.valid && h.value)
                 {
-                    dc = QString::number(*h.value - m.withoutLevel);
+                    dc = QString::number(*h.value - content.withoutLevel);
                 }
             }
             const QString name = fieldText(list.name).simplified();
@@ -1183,7 +1052,7 @@ namespace monster
         {
             entries << QStringLiteral("**%1 Rituals** DC %2; %3")
                            .arg(titleCase(fieldText(m.ritualtype).simplified()),
-                                shown(m, "spelldc", QStringLiteral("0"), true),
+                                shown(content, "spelldc", QStringLiteral("0"), true),
                                 spellList(m.rituals));
         }
         specialsOf("offense");

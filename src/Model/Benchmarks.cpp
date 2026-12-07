@@ -334,7 +334,7 @@ namespace monster
         return std::nullopt;
     }
 
-    Hint statHint(const Monster &monster, const QString &statKey)
+    Hint statHint(const Monster &monster, const QString &statKey, int withoutLevel)
     {
         if (monster.isHazard())
         {
@@ -361,10 +361,10 @@ namespace monster
                 // A complex hazard lists its Stealth modifier: the DC - 10.
                 h = lowered(h, 10, true);
             }
-            if (monster.withoutLevel && (*table == Table::HazardStealthDisable ||
+            if (withoutLevel && (*table == Table::HazardStealthDisable ||
                                          *table == Table::HazardArmorClass || *table == Table::HazardSave))
             {
-                h = lowered(h, monster.withoutLevel, stealthModifier || *table == Table::HazardSave);
+                h = lowered(h, withoutLevel, stealthModifier || *table == Table::HazardSave);
             }
             return h;
         }
@@ -375,11 +375,11 @@ namespace monster
             return {};
         }
         const Hint h = hint(*table, monster.hintLevel(statKey), stat->benchmark);
-        if (monster.withoutLevel && (*table == Table::Perception || *table == Table::Skill ||
+        if (withoutLevel && (*table == Table::Perception || *table == Table::Skill ||
                                      *table == Table::ArmorClass || *table == Table::Save ||
                                      *table == Table::SpellDc || *table == Table::SpellAttack))
         {
-            return lowered(h, monster.withoutLevel,
+            return lowered(h, withoutLevel,
                            *table != Table::ArmorClass && *table != Table::SpellDc);
         }
         return h;

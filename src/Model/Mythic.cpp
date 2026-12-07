@@ -6,6 +6,7 @@
 #include "Model/Benchmarks.h"
 #include "Model/Monster.h"
 #include "Model/ShownStat.h"
+#include "Model/StatblockText.h"
 
 #include <QFile>
 #include <QHash>
@@ -108,18 +109,25 @@ namespace monster
             list = list.trimmed().isEmpty() ? item : list.trimmed() + QStringLiteral(", ") + item;
         }
 
-        Special special(const MythicAbility &a, bool full, const QHash<QString, QString> &tokens)
+        // The ability as a special ability: Mythic's own tokens ({resistance},
+        // {skills}, ...) first, then the text placeholders ({name},
+        // {halfHp}, ...) as everywhere else.
+        Special special(const MythicAbility &a, bool full, const QHash<QString, QString> &tokens,
+                        const PlaceholderContext &context)
         {
+            auto text = [&](QString t) {
+                for (auto it = tokens.begin(); it != tokens.end(); ++it)
+                {
+                    t.replace(QLatin1Char('{') + it.key() + QLatin1Char('}'), it.value());
+                }
+                return expandPlaceholders(t, context);
+            };
             Special s;
-            s.name = a.name;
+            s.name = text(a.name);
             s.type = a.type;
             s.actions = a.actions;
-            s.traits = a.traits;
-            s.description = full ? a.description : a.compact;
-            for (auto it = tokens.begin(); it != tokens.end(); ++it)
-            {
-                s.description.replace(QLatin1Char('{') + it.key() + QLatin1Char('}'), it.value());
-            }
+            s.traits = text(a.traits);
+            s.description = text(full ? a.description : a.compact);
             return s;
         }
     } // namespace
@@ -293,19 +301,9 @@ namespace monster
             .toBool(trimmed.isEmpty() || trimmed.at(0).isLower());
     }
 
-    QString mythicCallIt(const QString &name, const QJsonObject &options)
+    QString mythicCalled(const QJsonObject &options)
     {
-        const QString chosen = options.value(QStringLiteral("callIt")).toString().trimmed();
-        if (!chosen.isEmpty())
-        {
-            return chosen;
-        }
-        const QString trimmed = name.trimmed();
-        if (trimmed.isEmpty())
-        {
-            return QStringLiteral("the creature");
-        }
-        return trimmed.at(0).isLower() ? QStringLiteral("the mythic ") + trimmed : trimmed;
+        return options.value(QStringLiteral("callIt")).toString().trimmed();
     }
 
     QStringList mythicSkills(const Monster &monster, int level, const QJsonObject &options)
@@ -371,10 +369,11 @@ namespace monster
         return labels.value(choice, choice);
     }
 
-    void applyMythic(Monster &m, const QJsonObject &options, int level, const QString &name)
+    void applyMythic(Monster &m, const QJsonObject &options, int level, const QString &callIt,
+                     const QString &capital)
     {
         const bool full = options.value(QStringLiteral("fullText")).toBool();
-        const QString callIt = mythicCallIt(name, options);
+        const QString called = mythicCalled(options);
         const MythicTemplate *t = findMythicTemplate(options.value(QStringLiteral("template")).toString());
         QStringList templateAbilities;
         if (t)
@@ -510,17 +509,16 @@ namespace monster
 
         // The abilities: defensive ones, then the offensive ones with Mythic
         // Power and its actions.
-        const int half = halfHp(m);
-        auto add = [&](const QString &key, QHash<QString, QString> tokens = {}, const QString &under = {}) {
+        const PlaceholderContext context =
+            called.isEmpty() ? placeholderContext(m, level, callIt, capital)
+                             : placeholderContext(m, level, called, capitalized(called));
+        auto add = [&](const QString &key, const QHash<QString, QString> &tokens = {}, const QString &under = {}) {
             const MythicAbility *a = findMythicAbility(key);
             if (!a || a->type.isEmpty() || (!full && a->compactOmit))
             {
                 return;
             }
-            tokens.insert(QStringLiteral("name"), callIt);
-            tokens.insert(QStringLiteral("Name"), capitalized(callIt));
-            tokens.insert(QStringLiteral("halfHp"), QString::number(half));
-            Special made = special(*a, full, tokens);
+            Special made = special(*a, full, tokens, context);
             made.generated = key;
             made.under = under;
             // In the place the user gave it, else at the end.

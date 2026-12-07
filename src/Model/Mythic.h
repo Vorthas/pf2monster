@@ -75,17 +75,20 @@ namespace monster
     // Whether a template ability is ticked. Default: yes, except those that
     // cost Mythic Points below 4th level (no Mythic Points yet).
     bool mythicAbilityOn(const QJsonObject &options, const QString &key, int level);
-    // How the abilities' text names the creature (chosen, else "the mythic
-    // medusa head" for a name in lower case, the name itself for a proper
-    // name such as "Sziskazha"). `name` is the name without prefixes.
-    QString mythicCallIt(const QString &name, const QJsonObject &options);
+    // "Called": how Mythic's own abilities name the creature, if the user
+    // typed one; empty means its Spoken name, as everywhere else (the user,
+    // 2026-12-06).
+    QString mythicCalled(const QJsonObject &options);
     // Whether the statblock's name gets "Mythic" before it (chosen, else
     // yes for a name in lower case, no for a proper name).
     bool mythicPrefixName(const QString &name, const QJsonObject &options);
     // "Resilience: Fortitude", "Mythic Skill", ... for a slot choice.
     QString mythicChoiceLabel(const QString &choice);
 
-    // Works the choices into the monster (see Adjustments.cpp); `name` is
-    // its name without the adjustments' prefixes.
-    void applyMythic(Monster &monster, const QJsonObject &options, int level, const QString &name);
+    // Works the choices into the monster (see Adjustments.cpp). `callIt`
+    // and `capital`: what {name} and {Name} become in its abilities unless
+    // "Called" is set (the Spoken name, or what stands for it until every
+    // adjustment is applied).
+    void applyMythic(Monster &monster, const QJsonObject &options, int level, const QString &callIt,
+                     const QString &capital);
 } // namespace monster

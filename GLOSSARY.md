@@ -75,6 +75,10 @@ The DCs and skills that identify a **Creature**, which the app can add to the **
 **Proficiency without Level**:
 GM Core's variant rule that takes the **Level** out of the numbers; the app can render a **Statblock** that way.
 
+**DC**:
+A difficulty class, always written "DC 25" in a **Statblock**'s text. A number on its own is never counted as a DC, so write a DC **Text placeholder** as `DC {dc:standard}`. A flat check's DC ("DC 5 flat check") has no proficiency, so **Proficiency without Level** leaves it alone.
+_Avoid_: difficulty (alone), a bare number for a DC
+
 ### Adjustments and templates
 
 **Adjustment**:
@@ -126,6 +130,10 @@ _Avoid_: expression
 **Reference**:
 A `[ac]`-style marker, or a lone `%` for the name, that the **Statblock** replaces with the **Creature or hazard**'s own value, as on the website.
 _Avoid_: placeholder
+
+**Spoken name**:
+How ability text names the **Creature or hazard** (`{name}`, `{Name}`): its name with the prefixes of its **Adjustments and templates** (some leave theirs out), in lower case with "the" for a common name ("the elite ogre boss"), as is for a proper name ("Sziskazha"). **Mythic**'s "Called" replaces it in **Mythic**'s own abilities.
+_Avoid_: call-it name, callIt
 
 ### Homebrew
 

@@ -343,18 +343,10 @@ namespace monster::changes
             }
             if (!made.damageText.isEmpty())
             {
-                // Written out: "{=max(1, level / 3)}d8 void".
-                static const QRegularExpression formula(QStringLiteral(R"(\{=([^{}]*)\})"));
-                QString text = made.damageText;
-                for (auto it = formula.globalMatch(made.damageText); it.hasNext();)
-                {
-                    const QRegularExpressionMatch match = it.next();
-                    if (const std::optional<int> v = evaluateFormula(match.captured(1), level))
-                    {
-                        text.replace(match.captured(0), QString::number(*v));
-                    }
-                }
-                strike.damage = text;
+                // Written out: "{=max(1, level / 3)}d8 void"; its
+                // placeholders are worked out with the abilities'
+                // (applyStrikeTraitsAndDamage).
+                strike.damage = made.damageText;
             }
             else
             {
@@ -526,6 +518,10 @@ namespace monster::changes
             {
                 // Melee before ranged, as Paizo prints them.
                 Strike strike = makeStrike(m, made, level);
+                if (!made.damageText.isEmpty())
+                {
+                    c.writtenDamage << strike.name;
+                }
                 const auto at = isMelee(strike) ? std::find_if(m.strikes.begin(), m.strikes.end(),
                                                                [](const Strike &s) { return !isMelee(s); })
                                                 : m.strikes.end();
@@ -551,6 +547,15 @@ namespace monster::changes
         Monster &m = c.m;
         const ChoiceText &choice = c.choice;
         PlaceholderContext &context = *c.text;
+        // The damage its new Strikes have written out: "{=max(1, level /
+        // 3)}d8 void", "{=strength + 2}d6", "{opt:energy}".
+        for (Strike &strike : m.strikes)
+        {
+            if (c.writtenDamage.contains(strike.name))
+            {
+                strike.damage = expandPlaceholders(expandChoices(strike.damage, choice), context);
+            }
+        }
         // Its Strikes, its own new ones included, gain traits and damage.
         for (Strike &strike : m.strikes)
         {

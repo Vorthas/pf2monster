@@ -48,16 +48,18 @@ namespace monster
 
     // What the statblock shows for the statistic: its value as typed, else
     // its hint's number where showsHint(); empty when it shows nothing.
-    QString shownText(const Monster &monster, const QString &statKey);
+    // `withoutLevel` (here and below): Proficiency without Level's level
+    // taken off the hints (statHint()); 0 at full level.
+    QString shownText(const Monster &monster, const QString &statKey, int withoutLevel = 0);
     // The number in shownText(), if any.
-    std::optional<int> shownNumber(const Monster &monster, const QString &statKey);
+    std::optional<int> shownNumber(const Monster &monster, const QString &statKey, int withoutLevel = 0);
 
     // What formulas ({=...}, {statdc:...}) and references ([ac]) use: the
     // value as typed, else the statistic's hint whether the statblock shows
     // it or not; empty when it has neither.
-    QString formulaText(const Monster &monster, const QString &statKey);
+    QString formulaText(const Monster &monster, const QString &statKey, int withoutLevel = 0);
     // The number in formulaText(), if any.
-    std::optional<int> formulaNumber(const Monster &monster, const QString &statKey);
+    std::optional<int> formulaNumber(const Monster &monster, const QString &statKey, int withoutLevel = 0);
 
     // {halfHp}: half the HP formulas use, rounded down; 0 without one.
     int halfHp(const Monster &monster);

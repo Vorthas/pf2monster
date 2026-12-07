@@ -15,9 +15,9 @@ namespace monster
     namespace
     {
         // The hint's number for the statistic, as text; empty without one.
-        QString hintText(const Monster &monster, const QString &statKey)
+        QString hintText(const Monster &monster, const QString &statKey, int withoutLevel)
         {
-            if (const Hint h = statHint(monster, statKey); h.valid && h.value)
+            if (const Hint h = statHint(monster, statKey, withoutLevel); h.valid && h.value)
             {
                 return QString::number(*h.value);
             }
@@ -71,37 +71,37 @@ namespace monster
                hasSpells(monster);
     }
 
-    QString shownText(const Monster &monster, const QString &statKey)
+    QString shownText(const Monster &monster, const QString &statKey, int withoutLevel)
     {
         const Stat *stat = monster.findStat(statKey);
         if (stat && !stat->value.isEmpty())
         {
             return stat->value.text().trimmed();
         }
-        return showsHint(monster, statKey) ? hintText(monster, statKey) : QString();
+        return showsHint(monster, statKey) ? hintText(monster, statKey, withoutLevel) : QString();
     }
 
-    std::optional<int> shownNumber(const Monster &monster, const QString &statKey)
+    std::optional<int> shownNumber(const Monster &monster, const QString &statKey, int withoutLevel)
     {
         const Stat *stat = monster.findStat(statKey);
         if (stat && !stat->value.isEmpty())
         {
             return typedNumber(stat->value);
         }
-        return showsHint(monster, statKey) ? numberIn(hintText(monster, statKey)) : std::nullopt;
+        return showsHint(monster, statKey) ? numberIn(hintText(monster, statKey, withoutLevel)) : std::nullopt;
     }
 
-    QString formulaText(const Monster &monster, const QString &statKey)
+    QString formulaText(const Monster &monster, const QString &statKey, int withoutLevel)
     {
         const Stat *stat = monster.findStat(statKey);
         if (!stat)
         {
             return {};
         }
-        return stat->value.isEmpty() ? hintText(monster, statKey) : stat->value.text().trimmed();
+        return stat->value.isEmpty() ? hintText(monster, statKey, withoutLevel) : stat->value.text().trimmed();
     }
 
-    std::optional<int> formulaNumber(const Monster &monster, const QString &statKey)
+    std::optional<int> formulaNumber(const Monster &monster, const QString &statKey, int withoutLevel)
     {
         const Stat *stat = monster.findStat(statKey);
         if (!stat)
@@ -112,7 +112,7 @@ namespace monster
         {
             return typedNumber(stat->value);
         }
-        return numberIn(hintText(monster, statKey));
+        return numberIn(hintText(monster, statKey, withoutLevel));
     }
 
     int halfHp(const Monster &monster)

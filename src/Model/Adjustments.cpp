@@ -39,19 +39,24 @@ namespace monster
     {
         const QString kModifiersKey = QStringLiteral("modifiers");
 
-        // Where the abilities adjustments make name the creature, until
-        // nameAbilities() writes the name in.
+        // Where what adjustments and templates add names the creature
+        // ({name}, {Name}), until fillSpokenName() writes its Spoken name in:
+        // the prefixes are only all known once every one is applied.
         const QString kCallIt = QStringLiteral("\u0001callit\u0001");
         const QString kCallItCapital = QStringLiteral("\u0001CallIt\u0001");
 
-        void nameAbilities(Monster &m, const QString &baseName, const Catalogue &catalogue)
+        // The Spoken name in every text field they may have put it in
+        // (abilities' names, traits and descriptions, Strike damage, ...).
+        void fillSpokenName(Monster &m, const QString &baseName, const Catalogue &catalogue)
         {
             const QString callIt = callItFor(spokenName(m.name, baseName, catalogue));
             const QString capital = callIt.left(1).toUpper() + callIt.mid(1);
-            for (Special &s : m.specials)
-            {
-                s.description.replace(kCallIt, callIt).replace(kCallItCapital, capital);
-            }
+            forEachTextField(m, [&](QString &field) {
+                if (field.contains(QChar(1)))
+                {
+                    field.replace(kCallIt, callIt).replace(kCallItCapital, capital);
+                }
+            });
         }
 
         // The "changes" of an adjustment file, or of one of its choices.
@@ -369,13 +374,13 @@ namespace monster
             };
             if (mod.dialog == QLatin1String("mythic"))
             {
-                applyMythic(m, options, level, name);
+                applyMythic(m, options, level, kCallIt, kCallItCapital);
             }
             const int before = level;
             // What the parts' steps work on and with (Model/Changes/Common.h).
             // The steps run in this order, which the statblocks depend on;
             // each part's own reasons are in its steps.
-            Context ctx{m, mod, options, level, before, name, catalogue, choice};
+            Context ctx{m, mod, options, level, before, name, catalogue, choice, nullptr, {}};
             // The level first: most steps work from the new level.
             applyLevel(mod.identity, ctx);
             // The choices offered at the new level.
@@ -413,7 +418,7 @@ namespace monster
             applyInnateAndDomainSpells(mod.spells, ctx);
             // After its Strikes, which their text can name ({strikedice:claw}).
             // Its name with every adjustment's prefix, filled in once they
-            // are all applied (see nameAbilities()).
+            // are all applied (see fillSpokenName()).
             // Its other abilities' DCs (already raised by this one).
             PlaceholderContext context = placeholderContext(m, level, kCallIt, kCallItCapital);
             // Its choices as they are now.
@@ -688,7 +693,7 @@ namespace monster
             }
             if (filled)
             {
-                nameAbilities(m, monster.name, catalogue);
+                fillSpokenName(m, monster.name, catalogue);
                 fillNoteBonuses(m);
                 // Shown as the display level; the level the benchmarks are
                 // built for stays, so nothing else follows the new level's

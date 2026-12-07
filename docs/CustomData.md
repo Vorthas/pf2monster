@@ -485,7 +485,7 @@ Each Strike in `"strikes"`:
 | `die` | The damage die it uses instead (`"d8"`): copied "2d4+9" becomes "2d8+9". |
 | `damageType` | `"slashing"`. |
 | `extra` | After the damage: `"plus Grab"`. |
-| `damageText` | Damage written out instead, with formulas: `"{=max(1, level / 3)}d8 void"`. |
+| `damageText` | Damage written out instead, with [text placeholders](#text-placeholders): `"{=max(1, level / 3)}d8 void"`, `"{=strength + 2}d6 {opt:energy}"`. |
 | `fallback` | With `"nonagile"`: when it has no non-agile Strike, its best Strike's damage times this (`1.3333`). |
 | `reachPlus` | A reach this many feet longer than its size's. |
 | `replace` | `true`: takes the place of a Strike of that name it already has. |
@@ -572,6 +572,13 @@ the statblock and its exports show the numbers. A placeholder that can't be
 worked out (a typo, parentheses that don't match, a statistic the monster
 doesn't have) shows as typed, and a **Worth checking** line under the
 ability's text says why.
+
+The DC placeholders (`{dc:...}`, `{spelldc:...}`, `{statdc:...}`,
+`{abilitydc}`, `{owndc:...}`) give a number only: write `DC {dc:standard}`,
+as Paizo prints a DC. With Proficiency without Level on, every "DC 25" in the
+statblock's text is lowered by its level once the placeholders are worked
+out, but a number on its own isn't a DC and stays as it is; so does a flat
+check's DC ("DC 5 flat check").
 
 A lone `%` in a text is the monster's name, as on the website. For a percent
 sign, type `\%` in the editor (in a JSON file that's written `"\\%"`, since

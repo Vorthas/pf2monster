@@ -77,8 +77,9 @@ namespace monster
     // The website's references in `text`: "[ac]", "[athletics]", "[dex]",
     // "[dc]" ... become what the statblock shows for that statistic (its
     // hint when the value is empty), "%" the monster's name. "\%" is a
-    // literal %; an unknown reference stays as typed.
-    QString expandReferences(const Monster &monster, const QString &text);
+    // literal %; an unknown reference stays as typed. `withoutLevel`:
+    // Proficiency without Level's level taken off the hints.
+    QString expandReferences(const Monster &monster, const QString &text, int withoutLevel = 0);
 
     // Every text field of the statblock that takes placeholders and
     // references, each given to `fn` to read or change.
@@ -89,7 +90,7 @@ namespace monster
     void expandPlaceholdersInFields(Monster &monster, const QString &spokenName);
 
     // Works out the references in every text field; % is `spokenName`.
-    void expandReferencesInFields(Monster &monster, const QString &spokenName);
+    void expandReferencesInFields(Monster &monster, const QString &spokenName, int withoutLevel = 0);
 
     // "+5" for 5, "-1" for -1; text that isn't a number is kept as is.
     QString withSign(const QString &value);

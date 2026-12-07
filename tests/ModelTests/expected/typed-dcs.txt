@@ -1,0 +1,188 @@
+Columns: typed DC 30, DC {dc:standard} (20), DC 5 flat check; 25 / 15 / 5 is lowered.
+
+## Creature
+F01  25 15 5  in: 
+F02  25 15 5  in: 
+F03  25 15 5  in: **Items**
+F04  25 15 5  in: **Languages**
+F05  25 15 5  in: **Speed**
+F06  25 15 5  in: p DC 15; F35f DC 5 flat check);
+F07  25 15 5  in: **Str** +4 (
+F08  25 15 5  in: f DC 5 flat check), **Dex** +4 (
+F09  25 15 5  in: f DC 5 flat check), **Con** +4 (
+F10  25 15 5  in: f DC 5 flat check), **Int** +4 (
+F11  25 15 5  in: f DC 5 flat check), **Wis** +4 (
+F12  25 15 5  in: f DC 5 flat check), **Cha** +4 (
+F13  - - -  in: (not shown)
+F14  - - -  in: (not shown)
+F15  - - -  in: (not shown)
+F16  - - -  in: (not shown)
+F17  - - -  in: (not shown)
+F18  - - -  in: (not shown)
+F19  - - -  in: (not shown)
+F20  - - -  in: (not shown)
+F21  - - -  in: (not shown)
+F22  - - -  in: (not shown)
+F23  - - -  in: (not shown)
+F24  - - -  in: (not shown)
+F25  - - -  in: (not shown)
+F26  - - -  in: (not shown)
+F27  - - -  in: (not shown)
+F28  - - -  in: (not shown)
+F29  - - -  in: (not shown)
+F30  - - -  in: (not shown)
+F31  25 15 5  in: **Perception** +7;
+F32  25 15 5  in: **AC** 16 (
+F33  25 15 5  in: DC 5 flat check); **Fort** +7 (
+F34  25 15 5  in: f DC 5 flat check), **Ref** +7 (
+F35  25 15 5  in: DC 5 flat check), **Will** +7 (
+F36  25 15 5  in: **HP** 80 (body,
+F37  - - -  in: (not shown)
+F38  25 15 5  in: C 5 flat check; **Resistances**
+F39  - - -  in: (not shown)
+F40  25 15 5  in: DC 5 flat check; **Weaknesses**
+F41  - - -  in: (not shown)
+F42  25 15 5  in: DC 5 flat check; **Immunities**
+F43  25 15 5  in: 4f DC 5 flat check), attack +6 (
+F44  25 15 5  in: **Arcane Innate Spells** DC 14 (
+F45  - - -  in: (not shown)
+F46  25 15 5  in: DC 5 flat check), regeneration
+F47  25 15 5  in: f DC 5 flat check; **Hardness**
+F48  - - -  in: (not shown)
+F49  25 15 5  in: 0p DC 15; F50f DC 5 flat check (
+F50  25 15 5  in: **HP**
+F51  25 15 5  in: 9p DC 15; F49f DC 5 flat check,
+F52  - - -  in: (not shown)
+F53  - - -  in: (not shown)
+F54  25 15 5  in: C 5 flat check); **Immunities**
+F55  25 15 5  in: C 5 flat check; **Resistances**
+F56  25 15 5  in: DC 5 flat check; **Weaknesses**
+F57  25 15 5  in: **Melee** :a:
+F58  25 15 5  in: 9f DC 5 flat check), **Damage**
+F59  25 15 5  in: C 15; F57f DC 5 flat check +10 (
+F60  25 15 5  in: **
+F61  25 15 5  in: 15; F60f DC 5 flat check** :a: (
+F62  25 15 5  in: 1p DC 15; F61f DC 5 flat check)
+F63  25 15 5  in: DC 5 flat check*; **Constant** *
+F64  25 15 5  in: 43f DC 5 flat check); **10th** *
+F65  25 15 5  in: F64f DC 5 flat check*; **9th** *
+F66  25 15 5  in: F65f DC 5 flat check*; **8th** *
+F67  25 15 5  in: F66f DC 5 flat check*; **7th** *
+F68  25 15 5  in: F67f DC 5 flat check*; **6th** *
+F69  25 15 5  in: F68f DC 5 flat check*; **5th** *
+F70  25 15 5  in: F69f DC 5 flat check*; **4th** *
+F71  25 15 5  in: F70f DC 5 flat check*; **3rd** *
+F72  25 15 5  in: F71f DC 5 flat check*; **2nd** *
+F73  25 15 5  in: F72f DC 5 flat check*; **1st** *
+F74  25 15 5  in: lat check*; **Cantrips (3rd)** *
+F75  25 15 5  in: **Arcane Rituals** DC 14; *
+F76  25 15 5  in: **
+F77  25 15 5  in: DC 5 Flat Check Spells** DC 14
+F78  25 15 5  in: DC 5 flat check*; **Constant** *
+F79  25 15 5  in: F77f DC 5 flat check; **10th** *
+F80  25 15 5  in: F79f DC 5 flat check*; **9th** *
+F81  25 15 5  in: F80f DC 5 flat check*; **8th** *
+F82  25 15 5  in: F81f DC 5 flat check*; **7th** *
+F83  25 15 5  in: F82f DC 5 flat check*; **6th** *
+F84  25 15 5  in: F83f DC 5 flat check*; **5th** *
+F85  25 15 5  in: F84f DC 5 flat check*; **4th** *
+F86  25 15 5  in: F85f DC 5 flat check*; **3rd** *
+F87  25 15 5  in: F86f DC 5 flat check*; **2nd** *
+F88  25 15 5  in: F87f DC 5 flat check*; **1st** *
+F89  25 15 5  in: lat check*; **Cantrips (3rd)** *
+
+## Hazard
+F01  25 15 5  in: **Description**
+F02  25 15 5  in: 
+F03  - - -  in: (not shown)
+F04  - - -  in: (not shown)
+F05  25 15 5  in: **Speed**
+F06  25 15 5  in: p DC 15; F35f DC 5 flat check);
+F07  - - -  in: (not shown)
+F08  - - -  in: (not shown)
+F09  - - -  in: (not shown)
+F10  - - -  in: (not shown)
+F11  - - -  in: (not shown)
+F12  - - -  in: (not shown)
+F13  - - -  in: (not shown)
+F14  - - -  in: (not shown)
+F15  - - -  in: (not shown)
+F16  - - -  in: (not shown)
+F17  - - -  in: (not shown)
+F18  - - -  in: (not shown)
+F19  - - -  in: (not shown)
+F20  - - -  in: (not shown)
+F21  - - -  in: (not shown)
+F22  - - -  in: (not shown)
+F23  - - -  in: (not shown)
+F24  - - -  in: (not shown)
+F25  - - -  in: (not shown)
+F26  25 15 5  in: **Stealth** +8;
+F27  - - -  in: (not shown)
+F28  - - -  in: (not shown)
+F29  - - -  in: (not shown)
+F30  - - -  in: (not shown)
+F31  - - -  in: (not shown)
+F32  25 15 5  in: **AC** 17 (
+F33  25 15 5  in: DC 5 flat check); **Fort** +10 (
+F34  25 15 5  in: DC 5 flat check), **Ref** +10 (
+F35  25 15 5  in: DC 5 flat check), **Will** +10 (
+F36  25 15 5  in: 0p DC 15; F90f DC 5 flat check)
+F37  - - -  in: (not shown)
+F38  25 15 5  in: C 5 flat check; **Resistances**
+F39  - - -  in: (not shown)
+F40  25 15 5  in: DC 5 flat check; **Weaknesses**
+F41  - - -  in: (not shown)
+F42  25 15 5  in: DC 5 flat check; **Immunities**
+F43  - - -  in: (not shown)
+F44  - - -  in: (not shown)
+F45  - - -  in: (not shown)
+F46  - - -  in: (not shown)
+F47  25 15 5  in: **Hardness**
+F48  - - -  in: (not shown)
+F49  25 15 5  in: DC 15; F36f DC 5 flat check; **
+F50  25 15 5  in: C 15; F49f DC 5 flat check HP**
+F51  25 15 5  in: 3p DC 15; F53f DC 5 flat check)
+F52  25 15 5  in: F49f DC 5 flat check Hardness**
+F53  25 15 5  in: DC 15; F50f DC 5 flat check (BT
+F54  25 15 5  in: DC 5 flat check; **Immunities**
+F55  25 15 5  in: C 5 flat check; **Resistances**
+F56  25 15 5  in: DC 5 flat check; **Weaknesses**
+F57  25 15 5  in: **Melee**
+F58  25 15 5  in: 9f DC 5 flat check), **Damage**
+F59  25 15 5  in: C 15; F57f DC 5 flat check +10 (
+F60  25 15 5  in: **
+F61  25 15 5  in: 15; F60f DC 5 flat check** :a: (
+F62  25 15 5  in: 1p DC 15; F61f DC 5 flat check)
+F63  - - -  in: (not shown)
+F64  - - -  in: (not shown)
+F65  - - -  in: (not shown)
+F66  - - -  in: (not shown)
+F67  - - -  in: (not shown)
+F68  - - -  in: (not shown)
+F69  - - -  in: (not shown)
+F70  - - -  in: (not shown)
+F71  - - -  in: (not shown)
+F72  - - -  in: (not shown)
+F73  - - -  in: (not shown)
+F74  - - -  in: (not shown)
+F75  - - -  in: (not shown)
+F76  - - -  in: (not shown)
+F77  - - -  in: (not shown)
+F78  - - -  in: (not shown)
+F79  - - -  in: (not shown)
+F80  - - -  in: (not shown)
+F81  - - -  in: (not shown)
+F82  - - -  in: (not shown)
+F83  - - -  in: (not shown)
+F84  - - -  in: (not shown)
+F85  - - -  in: (not shown)
+F86  - - -  in: (not shown)
+F87  - - -  in: (not shown)
+F88  - - -  in: (not shown)
+F89  - - -  in: (not shown)
+F90  25 15 5  in: DC 5 flat check; **HP** 80 (BT
+F91  25 15 5  in: **Routine** (
+F92  25 15 5  in: **Disable**
+F93  25 15 5  in: 1p DC 15; F91f DC 5 flat check)
+F94  25 15 5  in: **Reset**

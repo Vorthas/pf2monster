@@ -62,7 +62,7 @@ namespace monster
         }
     } // namespace
 
-    RecallKnowledge recallKnowledge(const Monster &m)
+    RecallKnowledge recallKnowledge(const Monster &m, int withoutLevel)
     {
         RecallKnowledge rk;
         const int level = m.showlevel.number().value_or(m.level.number().value_or(0));
@@ -91,7 +91,7 @@ namespace monster
         }
         // Proficiency without Level takes the level off these DCs too (GM
         // Core: "subtract the level from the DC tables").
-        adjust -= m.withoutLevel;
+        adjust -= withoutLevel;
         rk.dc = base + adjust;
         rk.unspecificLore = levelDc(level, QStringLiteral("easy")) + adjust;
         rk.specificLore = levelDc(level, QStringLiteral("very easy")) + adjust;
@@ -123,9 +123,9 @@ namespace monster
         return rk;
     }
 
-    QString recallKnowledgeText(const Monster &m)
+    QString recallKnowledgeText(const Monster &m, int withoutLevel)
     {
-        const RecallKnowledge rk = recallKnowledge(m);
+        const RecallKnowledge rk = recallKnowledge(m, withoutLevel);
         QStringList parts{rk.note.isEmpty() ? QStringLiteral("DC %1").arg(rk.dc)
                                             : QStringLiteral("DC %1 (%2)").arg(rk.dc).arg(rk.note)};
         parts << rk.identifications << rk.otherSkills;

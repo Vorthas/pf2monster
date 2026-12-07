@@ -103,6 +103,9 @@ namespace monster::changes
         // Its text placeholders' context, once its Strikes are made (the
         // steps after that).
         PlaceholderContext *text = nullptr;
+        // The Strikes it made with their damage written out ("damageText"),
+        // by name: their placeholders are worked out once `text` exists.
+        QStringList writtenDamage;
     };
 
     std::vector<Step> readSteps(const QJsonValue &json);

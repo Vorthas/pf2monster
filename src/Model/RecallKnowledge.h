@@ -25,12 +25,13 @@ namespace monster
     };
 
     // For the monster as the statblock shows it (adjusted: its shown level,
-    // rarity, traits).
-    RecallKnowledge recallKnowledge(const Monster &monster);
+    // rarity, traits). `withoutLevel`: Proficiency without Level's level
+    // taken off the DCs (GM Core); 0 at full level.
+    RecallKnowledge recallKnowledge(const Monster &monster, int withoutLevel = 0);
 
     // "DC 20 • Dragon (Arcana)", with the Lore DCs when the monster asks
     // for them ("• Unspecific Lore DC 18 • Specific Lore DC 15").
-    QString recallKnowledgeText(const Monster &monster);
+    QString recallKnowledgeText(const Monster &monster, int withoutLevel = 0);
 
     // Whether its type or traits include a creature trait from the table
     // (aberration, animal, ... undead); one without is missing its type.
