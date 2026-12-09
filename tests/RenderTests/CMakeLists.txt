@@ -47,3 +47,7 @@ pf2monster_render_test(BoxStyleTests)
 
 # The images a document refers to: those loaded and those not found.
 pf2monster_render_test(ImageListTests)
+
+# Trait badge rows: squeezed before they wrap, wrapping between whole badges,
+# copied text (one word per badge, repeats included), colours, end caps.
+pf2monster_render_test(TraitRowTests)
