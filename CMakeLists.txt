@@ -14,8 +14,9 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets)
 # The Model sources, shared with the tests and harnesses.
 include(cmake/ModelSources.cmake)
 
-add_executable(pf2monster
-    src/main.cpp
+# Everything but main.cpp: the app, and the tests that open its main
+# window (tests/AppTests), compile these.
+set(PF2MONSTER_APP_SOURCES
     src/Appearance.cpp
     src/Appearance.h
     src/MainWindow.cpp
@@ -28,6 +29,8 @@ add_executable(pf2monster
     src/Rendering/ImageCache.h
     src/Rendering/PageLayout.cpp
     src/Rendering/PageLayout.h
+    src/Rendering/RenderScheduler.cpp
+    src/Rendering/RenderScheduler.h
     src/Rendering/ScribeParser.cpp
     src/Rendering/ScribeParser.h
     src/Rendering/Theme.cpp
@@ -63,19 +66,7 @@ add_executable(pf2monster
     src/Widgets/TagCompleter.h
     src/Widgets/PreviewWidget.h
 )
-
-# Includes are written relative to src/ ("Model/Monster.h").
-target_include_directories(pf2monster PRIVATE src)
-target_link_libraries(pf2monster PRIVATE Qt6::Widgets)
-target_compile_definitions(pf2monster PRIVATE PF2MONSTER_VERSION="${PROJECT_VERSION}")
-
-# Fontconfig (Linux): to fix the metadata of installed fonts as well, see
-# fixInstalledFonts() in src/Rendering/Fonts.cpp.
-find_package(Fontconfig)
-if(Fontconfig_FOUND)
-    target_link_libraries(pf2monster PRIVATE Fontconfig::Fontconfig)
-    target_compile_definitions(pf2monster PRIVATE SCRIBE_HAVE_FONTCONFIG)
-endif()
+list(TRANSFORM PF2MONSTER_APP_SOURCES PREPEND "${CMAKE_SOURCE_DIR}/" REGEX "^src/")
 
 # Fonts baked into the executable (available at runtime as :/fonts/...).
 # By default only fonts/free (free fonts, shipped with their licenses), so a
@@ -104,11 +95,6 @@ if(PF2MONSTER_FONT_FILES)
         message(STATUS "Embedding the ${PF2MONSTER_FONT_COUNT} free fonts in fonts/free "
                        "(-DPF2MONSTER_EMBED_ALL_FONTS=ON for all of fonts/)")
     endif()
-    # Paths stay relative to fonts/, so :/fonts/free/... with the default.
-    qt_add_resources(pf2monster "pf2monster_fonts"
-        PREFIX "/fonts"
-        BASE "${CMAKE_SOURCE_DIR}/fonts"
-        FILES ${PF2MONSTER_FONT_FILES})
 endif()
 
 # Rules data (GM Core's creature-building tables and trait abilities, see
@@ -118,31 +104,72 @@ endif()
 file(GLOB PF2MONSTER_RULES_FILES CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/resources/roadmaps/*.json"
     "${CMAKE_SOURCE_DIR}/resources/adjustments/*.json")
-qt_add_resources(pf2monster "pf2monster_data"
-    PREFIX "/data"
-    BASE "${CMAKE_SOURCE_DIR}/resources"
-    FILES "${CMAKE_SOURCE_DIR}/resources/benchmarks.json" "${CMAKE_SOURCE_DIR}/resources/dcs.json"
-          "${CMAKE_SOURCE_DIR}/resources/hazard-benchmarks.json"
-          "${CMAKE_SOURCE_DIR}/resources/traits.json" "${CMAKE_SOURCE_DIR}/resources/domains.json"
-          "${CMAKE_SOURCE_DIR}/resources/recall-knowledge.json" "${CMAKE_SOURCE_DIR}/resources/ancestry-traits.json"
-          "${CMAKE_SOURCE_DIR}/resources/credits.html" ${PF2MONSTER_RULES_FILES})
 
-# The homebrew docs, for the Help menu's reference windows (:/docs/...).
-qt_add_resources(pf2monster "pf2monster_docs"
-    PREFIX "/docs"
-    BASE "${CMAKE_SOURCE_DIR}/docs"
-    FILES "${CMAKE_SOURCE_DIR}/docs/CustomData.md")
+# Fontconfig (Linux): to fix the metadata of installed fonts as well, see
+# fixInstalledFonts() in src/Rendering/Fonts.cpp.
+find_package(Fontconfig)
 
-if(MSVC)
-    target_compile_options(pf2monster PRIVATE /W4)
-else()
-    target_compile_options(pf2monster PRIVATE -Wall -Wextra)
-endif()
+# What a target compiling PF2MONSTER_APP_SOURCES needs besides them: the
+# app, and the tests that open its main window.
+function(pf2monster_app_setup target)
+    # Includes are written relative to src/ ("Model/Monster.h").
+    target_include_directories(${target} PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(${target} PRIVATE Qt6::Widgets)
+    target_compile_definitions(${target} PRIVATE PF2MONSTER_VERSION="${PROJECT_VERSION}")
+    if(Fontconfig_FOUND)
+        target_link_libraries(${target} PRIVATE Fontconfig::Fontconfig)
+        target_compile_definitions(${target} PRIVATE SCRIBE_HAVE_FONTCONFIG)
+    endif()
+
+    if(PF2MONSTER_FONT_FILES)
+        # Paths stay relative to fonts/, so :/fonts/free/... with the default.
+        qt_add_resources(${target} "${target}_fonts"
+            PREFIX "/fonts"
+            BASE "${CMAKE_SOURCE_DIR}/fonts"
+            FILES ${PF2MONSTER_FONT_FILES})
+    endif()
+    qt_add_resources(${target} "${target}_data"
+        PREFIX "/data"
+        BASE "${CMAKE_SOURCE_DIR}/resources"
+        FILES "${CMAKE_SOURCE_DIR}/resources/benchmarks.json" "${CMAKE_SOURCE_DIR}/resources/dcs.json"
+              "${CMAKE_SOURCE_DIR}/resources/hazard-benchmarks.json"
+              "${CMAKE_SOURCE_DIR}/resources/traits.json" "${CMAKE_SOURCE_DIR}/resources/domains.json"
+              "${CMAKE_SOURCE_DIR}/resources/recall-knowledge.json" "${CMAKE_SOURCE_DIR}/resources/ancestry-traits.json"
+              "${CMAKE_SOURCE_DIR}/resources/credits.html" ${PF2MONSTER_RULES_FILES})
+    # The homebrew docs, for the Help menu's reference windows (:/docs/...).
+    qt_add_resources(${target} "${target}_docs"
+        PREFIX "/docs"
+        BASE "${CMAKE_SOURCE_DIR}/docs"
+        FILES "${CMAKE_SOURCE_DIR}/docs/CustomData.md")
+
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra)
+    endif()
+endfunction()
+
+add_executable(pf2monster src/main.cpp ${PF2MONSTER_APP_SOURCES})
+pf2monster_app_setup(pf2monster)
 
 # Tests, off by default so a normal build stays quick. Build and run them:
 #   ./build.sh -DPF2MONSTER_BUILD_TESTS=ON && ctest --test-dir build
 option(PF2MONSTER_BUILD_TESTS "Build the tests (run them with ctest)" OFF)
 if(PF2MONSTER_BUILD_TESTS)
     enable_testing()
+    # The app's sources, compiled once for the tests that open its main
+    # window (tests/AppTests). Defined here, beside PF2MONSTER_APP_SOURCES:
+    # moc rescans a target's headers only when the file defining it changes.
+    add_library(pf2monster_app_objects OBJECT ${PF2MONSTER_APP_SOURCES})
+    target_include_directories(pf2monster_app_objects PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(pf2monster_app_objects PRIVATE Qt6::Widgets)
+    target_compile_definitions(pf2monster_app_objects PRIVATE PF2MONSTER_VERSION="${PROJECT_VERSION}")
+    if(Fontconfig_FOUND)
+        target_link_libraries(pf2monster_app_objects PRIVATE Fontconfig::Fontconfig)
+        target_compile_definitions(pf2monster_app_objects PRIVATE SCRIBE_HAVE_FONTCONFIG)
+    endif()
+    if(NOT MSVC)
+        target_compile_options(pf2monster_app_objects PRIVATE -Wall -Wextra)
+    endif()
     add_subdirectory(tests)
 endif()

@@ -9,11 +9,9 @@
 
 #include <QJsonObject>
 #include <QMainWindow>
-#include <QThreadPool>
 #include <QTimer>
 
 #include <array>
-#include <atomic>
 #include <map>
 #include <memory>
 #include <optional>
@@ -28,6 +26,10 @@ class QMenu;
 class HomebrewEditor;
 class QSplitter;
 class QStackedWidget;
+namespace scribe
+{
+    class RenderScheduler;
+} // namespace scribe
 
 // The main window: the editor (with the monster list in its lower-left
 // corner) and the statblock preview, side by side.
@@ -140,11 +142,6 @@ private:
     // files.
     QStringList importFiles(const QStringList &paths);
 
-    // Lays the statblock out on the build thread; the newest build is
-    // shown when it's done.
-    void startBuild();
-    void buildFinished(int generation, std::shared_ptr<scribe::PageLayout> layout);
-
     void applyPanelShares();
     void storePanelShares();
 
@@ -183,13 +180,9 @@ private:
     QStackedWidget *editors_ = nullptr;    // the two forms, one shown
     PreviewWidget *preview_ = nullptr;
 
-    // One build thread that never ends while layouts exist: they keep using
-    // its font engines (see textEngineMutex()).
-    QThreadPool builders_;
-    QTimer buildTimer_; // a short pause after an edit before building
-    std::shared_ptr<std::atomic<bool>> cancel_;
-    int generation_ = 0;
-    std::shared_ptr<scribe::PageLayout> layout_;
+    // Lays the statblock out in the background; the preview keeps showing
+    // the last layout until the newest build is done.
+    std::unique_ptr<scribe::RenderScheduler> renderer_;
     QString newTheme_; // the theme last picked: new and imported monsters get it
     QAction *compactAction_ = nullptr;
     QAction *withoutLevelAction_ = nullptr;

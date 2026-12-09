@@ -89,7 +89,10 @@ pf2scribe only if the user asks.
 
 ## Testing approach (worked well in pf2scribe)
 
-- Checks: `ctest --test-dir build` (Qt Test, `tests/ModelTests`; build/ has
+- Checks: `ctest --test-dir build` (Qt Test: `tests/ModelTests`,
+  `tests/WidgetTests`, `tests/RenderTests` (src/Rendering alone) and
+  `tests/AppTests` (the main window, compiled from the app's sources via
+  `pf2monster_app_objects`; HOME and XDG folders in build/); build/ has
   `-DPF2MONSTER_BUILD_TESTS=ON`, and `tools/buildHook.sh` runs ctest after
   each C++ edit, `tools/preCommit.sh` before each commit). Before/after
   output: `tools/harness/statblockdump/run.sh <scratch> <label>` before and

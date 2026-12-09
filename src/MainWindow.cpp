@@ -11,6 +11,7 @@
 #include "Model/Roadmaps.h"
 #include "Model/ScribeExport.h"
 #include "Model/TraitNotes.h"
+#include "Rendering/RenderScheduler.h"
 #include "Rendering/Theme.h"
 #include "Widgets/AdjustmentEditor.h"
 #include "Widgets/HazardEditor.h"
@@ -433,7 +434,7 @@ MainWindow::MainWindow()
     compactAction_->setChecked(QSettings().value(kCompactKey, false).toBool());
     connect(compactAction_, &QAction::toggled, this, [this](bool on) {
         QSettings().setValue(kCompactKey, on);
-        startBuild();
+        renderer_->rebuildNow();
     });
 
     // Collection menu: the monsters of the folder, filled when opened.
@@ -471,7 +472,7 @@ MainWindow::MainWindow()
     withoutLevelAction_->setChecked(QSettings().value(kWithoutLevelKey, false).toBool());
     connect(withoutLevelAction_, &QAction::toggled, this, [this](bool on) {
         QSettings().setValue(kWithoutLevelKey, on);
-        startBuild();
+        renderer_->rebuildNow();
     });
 
     // Homebrew: the user's own data (plan 9).
@@ -500,11 +501,23 @@ MainWindow::MainWindow()
     homebrewMenu->addAction(tr("&Reload Homebrew"), this, [this] { reloadHomebrew(); })
         ->setStatusTip(tr("Read every homebrew file again, after you've changed or added some"));
 
-    builders_.setMaxThreadCount(1);
-    builders_.setExpiryTimeout(-1);
-    buildTimer_.setSingleShot(true);
-    buildTimer_.setInterval(kBuildDelay);
-    connect(&buildTimer_, &QTimer::timeout, this, &MainWindow::startBuild);
+    // Each build lays out a snapshot of the monster (with the homebrew entry
+    // being edited, if any) as it is when the build starts. A build is shown
+    // as soon as it's done: no quiet spell, unlike pf2scribe's editor.
+    renderer_ = std::make_unique<scribe::RenderScheduler>(
+        [this] {
+            return scribe::BuildJob(
+                [text = scribeText(previewMonster_ ? *previewMonster_ : monster_),
+                 theme = theme()](const std::atomic<bool> *cancel) {
+                    scribe::Render render;
+                    render.layout = monster::layoutStatblock(text, theme, cancel);
+                    return render;
+                });
+        },
+        scribe::RenderTiming{kBuildDelay, 0});
+    connect(renderer_.get(), &scribe::RenderScheduler::shown, this, [this](const scribe::Render &render) {
+        preview_->setPageLayout(render.layout); // the previous layout is freed here
+    });
     editBurst_.setSingleShot(true);
     editBurst_.setInterval(kEditBurst);
     connect(&editBurst_, &QTimer::timeout, this, &MainWindow::finishEdit);
@@ -539,15 +552,8 @@ MainWindow::MainWindow()
 
 MainWindow::~MainWindow()
 {
-    if (cancel_)
-    {
-        cancel_->store(true);
-    }
-    builders_.waitForDone();
-    // Layouts go before the build thread does (with builders_), as they use
-    // its font engines; the preview is only deleted after that.
-    preview_->setPageLayout(nullptr);
-    layout_.reset();
+    // renderer_ cancels its build as it goes. The layouts it handed out
+    // keep its thread alive, so they may go later, with the preview.
 }
 
 bool MainWindow::openFile(const QString &path)
@@ -867,7 +873,7 @@ void MainWindow::showMonster()
     loadEditor();
     updateModified();
     updateUndoActions();
-    startBuild();
+    renderer_->rebuildNow();
 }
 
 void MainWindow::loadEditor()
@@ -940,7 +946,7 @@ void MainWindow::edited()
     editBurst_.start();
     updateModified();
     updateUndoActions();
-    buildTimer_.start();
+    renderer_->edited();
 }
 
 void MainWindow::finishEdit()
@@ -964,7 +970,7 @@ void MainWindow::undo()
     loadEditor();
     updateModified();
     updateUndoActions();
-    startBuild();
+    renderer_->rebuildNow();
 }
 
 void MainWindow::redo()
@@ -982,7 +988,7 @@ void MainWindow::redo()
     loadEditor();
     updateModified();
     updateUndoActions();
-    startBuild();
+    renderer_->rebuildNow();
 }
 
 void MainWindow::updateUndoActions()
@@ -1005,7 +1011,7 @@ void MainWindow::commitChange(monster::Monster before)
     loadEditor(); // show the new values
     updateModified();
     updateUndoActions();
-    startBuild();
+    renderer_->rebuildNow();
 }
 
 void MainWindow::fillCollectionMenu()
@@ -1746,44 +1752,6 @@ void MainWindow::copyScribe()
     statusBar()->showMessage(tr("Scribe markdown copied to the clipboard"), 5000);
 }
 
-// Lays out a snapshot of the monster on the build thread, cancelling the
-// build before it.
-void MainWindow::startBuild()
-{
-    buildTimer_.stop();
-    if (cancel_)
-    {
-        cancel_->store(true);
-    }
-    cancel_ = std::make_shared<std::atomic<bool>>(false);
-    const int generation = ++generation_;
-
-    builders_.start([this, generation, cancel = cancel_,
-                     text = scribeText(previewMonster_ ? *previewMonster_ : monster_),
-                     theme = theme()] {
-        std::shared_ptr<scribe::PageLayout> layout =
-            monster::layoutStatblock(text, theme, cancel.get());
-        if (!layout)
-        {
-            return; // cancelled
-        }
-        layout->moveToThread(QCoreApplication::instance()->thread());
-        QMetaObject::invokeMethod(
-            this, [this, generation, layout] { buildFinished(generation, layout); },
-            Qt::QueuedConnection);
-    });
-}
-
-void MainWindow::buildFinished(int generation, std::shared_ptr<scribe::PageLayout> layout)
-{
-    if (generation != generation_)
-    {
-        return; // a newer build is on its way
-    }
-    layout_ = std::move(layout); // the previous layout is freed here
-    preview_->setPageLayout(layout_);
-}
-
 // Sizes the panels from their shares of the width.
 void MainWindow::applyPanelShares()
 {
@@ -1865,7 +1833,7 @@ void MainWindow::previewHomebrew(const QJsonObject &entry)
         if (previewMonster_)
         {
             previewMonster_.reset();
-            startBuild();
+            renderer_->rebuildNow();
         }
         return;
     }
@@ -1883,7 +1851,7 @@ void MainWindow::previewHomebrew(const QJsonObject &entry)
     }
     monster::syncGeneratedSpecials(m, shown);
     previewMonster_ = std::move(m);
-    startBuild();
+    renderer_->rebuildNow();
 }
 
 void MainWindow::reloadHomebrew(bool showProblems)

@@ -16,8 +16,22 @@ thread. In pf2scribe this caused segfaults in FreeType (2026-10-02): the
 thread pool retired the idle worker after 30 s and freed FreeType data under
 the shown layout, and building while painting raced on the same engines.
 
-- One long-lived build thread: QThreadPool max 1, expiry -1. It must outlive
-  every layout (layouts are released in ~MainWindow).
+- One long-lived build thread that outlives every layout.
+  `Rendering/RenderScheduler` (copied from pf2scribe, 2026-12-08) owns it
+  (a std::thread), and every layout it hands out holds a reference to it,
+  so no teardown order is needed. pf2monster uses a quiet spell of 0: each
+  build is shown when it's done. Its tests: tests/RenderTests/
+  RenderSchedulerTests (copied with it) and tests/AppTests/
+  RenderSchedulingTests (the main window; PF2MONSTER_IDLE_TEST=1 adds the
+  idle-30-s check below).
+- The build thread has no Qt event dispatcher, so Qt warns
+  "QBasicTimer::start: current thread's event dispatcher has already been
+  destroyed" when it can't start the lazy-layout timer (below). The timer
+  isn't wanted there; RenderScheduler.cpp installs a message handler once
+  that drops only that warning, only from the build thread, and passes
+  everything else on. RenderSchedulerTests (longTextBuildsQuietly,
+  timerWarningElsewhereStillShown) and the RenderSchedulingTests suites
+  fail on that warning (QTest::failOnWarning).
 - Take `textEngineMutex()` (a fair lock in PageLayout) around anything that
   reads or paints a background-built layout; PageLayout takes it per band in
   run(), in every public method and in its destructor.
