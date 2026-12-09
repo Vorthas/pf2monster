@@ -37,8 +37,8 @@ set(PF2MONSTER_APP_SOURCES
     src/Rendering/Statblock.cpp
     src/Rendering/Statblock.h
     src/Rendering/Theme.h
-    src/Rendering/TraitBadge.cpp
-    src/Rendering/TraitBadge.h
+    src/Rendering/TraitRow.cpp
+    src/Rendering/TraitRow.h
     src/Widgets/AdjustmentEditor.cpp
     src/Widgets/AdjustmentEditor.h
     src/Widgets/EntryList.cpp

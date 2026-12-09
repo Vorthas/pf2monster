@@ -14,7 +14,7 @@ set(PF2MONSTER_RENDERING_SOURCES
     "${CMAKE_SOURCE_DIR}/src/Rendering/RenderScheduler.cpp"
     "${CMAKE_SOURCE_DIR}/src/Rendering/ScribeParser.cpp"
     "${CMAKE_SOURCE_DIR}/src/Rendering/Theme.cpp"
-    "${CMAKE_SOURCE_DIR}/src/Rendering/TraitBadge.cpp")
+    "${CMAKE_SOURCE_DIR}/src/Rendering/TraitRow.cpp")
 
 function(pf2monster_render_test name)
     add_executable(${name} ${name}.cpp ${PF2MONSTER_RENDERING_SOURCES})
