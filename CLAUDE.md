@@ -37,7 +37,8 @@ separate, each easy to build and use on its own (no shared library; the
 user, 2026-10-26). Read pf2scribe's code for reference freely; change
 pf2scribe only if the user asks. `tools/renderingDrift.sh` (run by
 check.sh) lists where the copied code (`src/Rendering/`, the RenderTests
-files copied with it) differs from pf2scribe's; a deliberate difference or
+files copied with it, `src/Widgets/PreviewWidget` and `src/Appearance`)
+differs from pf2scribe's; a deliberate difference or
 pending sync is recorded with `--accept FILE`.
 
 ## How the user works
