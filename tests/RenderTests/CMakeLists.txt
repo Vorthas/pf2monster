@@ -40,3 +40,10 @@ endfunction()
 # When builds start and show, stale renders dropped, cancelling, layouts
 # keeping the build thread alive (fake build jobs behind a gate).
 pf2monster_render_test(RenderSchedulerTests)
+
+# The boxes (info, rules, note, sample, math) in each theme: background
+# colours, and the sample box's headings against the note's.
+pf2monster_render_test(BoxStyleTests)
+
+# The images a document refers to: those loaded and those not found.
+pf2monster_render_test(ImageListTests)
