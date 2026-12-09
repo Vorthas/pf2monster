@@ -9,17 +9,11 @@
 // newer build cancels the one under way, and that layouts keep their build
 // thread alive however long they're kept (run under AddressSanitizer after
 // changing the scheduler). Qt's warning about the lazy layout timer the
-// build thread can't start is dropped, from the build thread only. Copied from pf2scribe with the scheduler.
+// build thread can't start is dropped, from the build thread only.
 
-#include "Rendering/Fonts.h"
-#include "Rendering/PageLayout.h"
+#include "RenderTestHelpers.h"
+
 #include "Rendering/RenderScheduler.h"
-#include "Rendering/ScribeParser.h"
-#include "Rendering/Theme.h"
-
-#include <QApplication>
-#include <QImage>
-#include <QtTest>
 
 #include <QElapsedTimer>
 #include <QPainter>
@@ -371,14 +365,5 @@ void RenderSchedulerTests::timerWarningElsewhereStillShown()
     other.join();
 }
 
-// Like the app: broken installed fonts hidden before Qt starts, then
-// ./fonts (ctest runs this from the project's folder).
-int main(int argc, char **argv)
-{
-    scribe::hideBrokenInstalledFonts();
-    QApplication app(argc, argv);
-    scribe::loadFonts();
-    RenderSchedulerTests tests;
-    return QTest::qExec(&tests, argc, argv);
-}
+RENDER_TEST_MAIN(RenderSchedulerTests)
 #include "RenderSchedulerTests.moc"
