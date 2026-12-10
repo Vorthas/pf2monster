@@ -111,9 +111,8 @@ pending sync is recorded with `--accept FILE`.
     - prints each problem once
     - warns (exit 2) when the code copied from pf2scribe differs from it in
       a way not recorded (see `tools/renderingDrift.sh`)
-- New tests: check they can fail with `tools/mutate.py CASES TEST...` (it
-  runs in a scratch copy), and run them once with `tools/asan.sh TEST...`
-  (AddressSanitizer, fresh HOME and XDG folders each run).
+- New tests: run the test-checks skill's mutation check and
+  AddressSanitizer run (`.claude/skills/test-checks/`).
 - Architecture changes: run `tools/check.sh` first, then write a regression 
   test of the behaviour being moved and see it pass on the old code, before changing anything.
 - Expected-output tests (`tests/*/expected/`): when a change to the output is meant, rerun with
