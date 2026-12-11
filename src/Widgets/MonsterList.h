@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "Model/CollectionFilter.h"
+
 #include <QSet>
 #include <QStringList>
 #include <QWidget>
@@ -22,7 +24,8 @@ class QTreeWidgetItem;
 
 // The collection: every monster file in a folder and its subfolders (one
 // group per subfolder), with a filter box and tags to narrow it down
-// (namespaced tags: Model/Tags.h). The tags show as a row of chips, or as a
+// (namespaced tags: Model/Tags.h; what they let through:
+// monster::CollectionFilter). The tags show as a row of chips, or as a
 // tree beside the monsters (Find Monster).
 // Files that aren't monsters (the website's PNG, PDF and HTML exports, other
 // JSON) are left out. Follows changes made to the folder from outside.
@@ -52,17 +55,7 @@ public:
     void setContextActions(const QList<QAction *> &actions) { contextActions_ = actions; }
 
     // A monster file as the list shows it.
-    struct Entry
-    {
-        QString path;
-        QString name;
-        QString level;
-        QStringList tags; // the file's, then builtInTag if any
-        QString traits;
-        // A hazard's "hazard:simple" or "hazard:complex" (plan 13): for
-        // finding, not in the file.
-        QString builtInTag;
-    };
+    using Entry = monster::CollectionEntry;
     const std::vector<Entry> &entries() const { return entries_; }
 
     // Every tag in the collection, as each file writes it (with
@@ -87,29 +80,19 @@ private:
     void rebuildTree();
     void rebuildTags();
     void fillTagTree(const QStringList &all);
-    void spreadTagChecks();
     void updateTagChecks();
     void updateChips();
     void showExcluded(QTreeWidgetItem *item, const QString &reason);
     void showExcluded(QListWidgetItem *item, const QString &reason);
     void clearExcludedLook(QTreeWidgetItem *item);
     void clearExcludedLook(QListWidgetItem *item);
-    // The keys the filter box excludes ("!ghost" -> "ghost").
-    QStringList typedExclusions() const;
-    // Why a tag's box is excluded without being clickable (the filter
-    // text, or an excluded namespace above it); empty if it isn't.
-    QString lockReason(const QString &key) const;
-    bool isExcluded(const QString &key) const;
-    bool matches(const Entry &entry) const;
 
     QString folder_;
     QString current_;
     std::vector<Entry> entries_;
     QList<QAction *> contextActions_;
-    QStringList checkedTags_;  // keys (monster::tagKey), chips or tree
-    QStringList excludedTags_; // keys clicked to excluded, chips or tree
-    QSet<QString> tagKeys_;    // every tag and namespace in the collection
-    QSet<QString> plainTagKeys_; // those some monster has as a tag itself
+    // The checked and excluded tags and the filter text: what's shown.
+    monster::CollectionFilter collectionFilter_;
     QSet<QString> expandedTags_; // the tag tree's open namespaces
 
     QLineEdit *filter_ = nullptr;

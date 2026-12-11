@@ -27,10 +27,7 @@
 #include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
 
-#include <algorithm>
 #include <functional>
-#include <map>
-#include <memory>
 
 namespace
 {
@@ -92,7 +89,8 @@ MonsterList::MonsterList(QWidget *parent) : QWidget(parent)
     layout->addWidget(tree_, 1);
 
     // Typed exclusions ("!ghost") show on the tags too.
-    connect(filter_, &QLineEdit::textChanged, this, [this] {
+    connect(filter_, &QLineEdit::textChanged, this, [this](const QString &text) {
+        collectionFilter_.setText(text);
         updateChips();
         updateTagChecks();
         rebuildTree();
@@ -117,26 +115,10 @@ MonsterList::MonsterList(QWidget *parent) : QWidget(parent)
         {
             const QListWidgetItem *item = tags_->item(row);
             const QString key = item->data(kTagKeyRole).toString();
-            const bool shown = checkedTags_.contains(key) && !isExcluded(key);
-            if (item->isSelected() == shown || !lockReason(key).isEmpty())
+            const bool shown = collectionFilter_.state(key) == monster::CollectionFilter::TagState::Checked;
+            if (item->isSelected() != shown)
             {
-                continue;
-            }
-            const QString inside = key + QLatin1Char(':');
-            if (shown)
-            {
-                checkedTags_.removeAll(key);
-                checkedTags_.removeIf([&](const QString &checked) { return checked.startsWith(inside); });
-                excludedTags_.removeIf([&](const QString &excluded) { return excluded.startsWith(inside); });
-                excludedTags_ << key;
-            }
-            else if (excludedTags_.contains(key))
-            {
-                excludedTags_.removeAll(key);
-            }
-            else
-            {
-                checkedTags_ << key;
+                collectionFilter_.click(key); // a locked one stays as it is
             }
         }
         updateChips();
@@ -294,38 +276,9 @@ void MonsterList::useTagTree()
     box->addWidget(tagSplitter_, 1);
 
     connect(tagTree_, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *item) {
-        // A click cycles a box: off (or partly checked) -> checked ->
-        // excluded -> off, from the state it had (not what Qt just set).
-        // As in a file tree, a namespace checks everything inside. Excluding
-        // something inside a checked namespace leaves the namespace checked
-        // (all of it but that), and clearing that exclusion checks it again
-        // with the namespace. Boxes locked as excluded (by the filter text
-        // or a namespace above) stay as they are.
-        const QString key = item->data(0, kTagKeyRole).toString();
-        if (!lockReason(key).isEmpty())
-        {
-            updateTagChecks();
-            return;
-        }
-        const QString inside = key + QLatin1Char(':');
-        const bool wasChecked = checkedTags_.contains(key);
-        checkedTags_.removeIf([&](const QString &checked) { return checked == key || checked.startsWith(inside); });
-        if (excludedTags_.contains(key))
-        {
-            excludedTags_.removeAll(key);
-        }
-        else if (wasChecked)
-        {
-            // The namespaces above stay checked: the exclusion is an
-            // exception inside them, as typing it would be.
-            excludedTags_.removeIf([&](const QString &excluded) { return excluded.startsWith(inside); });
-            excludedTags_ << key;
-        }
-        else
-        {
-            checkedTags_ << key;
-        }
-        spreadTagChecks();
+        // A click cycles a box (CollectionFilter::Clicks::Tree), from the
+        // state it had, not what Qt just set; a locked one is put back.
+        collectionFilter_.click(item->data(0, kTagKeyRole).toString());
         updateTagChecks();
         rebuildTree();
     });
@@ -339,15 +292,15 @@ void MonsterList::useTagTree()
     connect(tagTree_, &QWidget::customContextMenuRequested, this, [this](const QPoint &pos) {
         QMenu menu(tagTree_);
         QAction *clear = menu.addAction(tr("Clear Tag Selection"), this, [this] {
-            checkedTags_.clear();
-            excludedTags_.clear();
+            collectionFilter_.clear();
             updateTagChecks();
             rebuildTree();
         });
-        clear->setEnabled(!checkedTags_.isEmpty() || !excludedTags_.isEmpty());
+        clear->setEnabled(collectionFilter_.hasTagSelection());
         menu.exec(tagTree_->viewport()->mapToGlobal(pos));
     });
     tags_->hide();
+    collectionFilter_.setClicks(monster::CollectionFilter::Clicks::Tree);
     rebuildTags();
     rebuildTree();
 }
@@ -373,21 +326,13 @@ void MonsterList::rebuildTags()
     const QStringList all = allTags(true);
     filterCompleter_->setTags(all);
     emit tagsChanged();
-    tagKeys_ = monster::tagTreeKeys(all);
-    plainTagKeys_.clear();
-    for (const QString &tag : all)
-    {
-        plainTagKeys_.insert(monster::tagKey(tag));
-    }
     // Checks on tags no monster has any more go.
-    checkedTags_.removeIf([this](const QString &key) { return !tagKeys_.contains(key); });
-    excludedTags_.removeIf([this](const QString &key) { return !tagKeys_.contains(key); });
+    collectionFilter_.setTags(all);
 
     if (tagTree_)
     {
-        spreadTagChecks(); // tags new inside a checked namespace
         fillTagTree(all);
-        tagTree_->setVisible(!tagKeys_.isEmpty());
+        tagTree_->setVisible(!collectionFilter_.tagKeys().isEmpty());
         return;
     }
     QMap<QString, QString> chips; // key -> as first written, tidied ("environment:cave")
@@ -431,67 +376,6 @@ void MonsterList::fillTagTree(const QStringList &all)
     updateTagChecks();
 }
 
-// A checked namespace checks everything inside it. A namespace no monster
-// has as a tag itself is checked once everything inside it is ("cold" and
-// "hot" check "ocean"); one that is a tag too isn't, as that would add the
-// monsters tagged with it.
-void MonsterList::spreadTagChecks()
-{
-    QSet<QString> checked(checkedTags_.begin(), checkedTags_.end());
-    for (const QString &key : tagKeys_)
-    {
-        for (QString above = key; above.contains(QLatin1Char(':'));)
-        {
-            above = above.section(QLatin1Char(':'), 0, -2);
-            if (checked.contains(above))
-            {
-                if (!isExcluded(key)) // an exclusion inside stays one
-                {
-                    checked.insert(key);
-                }
-                break;
-            }
-        }
-    }
-    // Deepest namespaces first, so a check can climb several levels.
-    QStringList namespaces;
-    for (const QString &key : tagKeys_)
-    {
-        if (!plainTagKeys_.contains(key))
-        {
-            namespaces << key;
-        }
-    }
-    std::sort(namespaces.begin(), namespaces.end(), [](const QString &a, const QString &b) {
-        return a.count(QLatin1Char(':')) > b.count(QLatin1Char(':'));
-    });
-    for (const QString &space : namespaces)
-    {
-        const QString inside = space + QLatin1Char(':');
-        bool all = true;
-        for (const QString &key : tagKeys_)
-        {
-            if (key.startsWith(inside) && !key.mid(inside.size()).contains(QLatin1Char(':')) &&
-                !checked.contains(key))
-            {
-                all = false;
-                break;
-            }
-        }
-        if (all)
-        {
-            checked.insert(space);
-        }
-    }
-    for (const QString &key : checked)
-    {
-        if (!checkedTags_.contains(key))
-        {
-            checkedTags_ << key;
-        }
-    }
-}
-
 // Checked for a checked tag or namespace, partly checked for a namespace
 // with something checked inside it.
 void MonsterList::updateTagChecks()
@@ -504,25 +388,18 @@ void MonsterList::updateTagChecks()
     for (QTreeWidgetItemIterator it(tagTree_); *it; ++it)
     {
         const QString key = (*it)->data(0, kTagKeyRole).toString();
-        if (isExcluded(key))
+        using TagState = monster::CollectionFilter::TagState;
+        const TagState state = collectionFilter_.state(key);
+        if (state == TagState::Excluded)
         {
             (*it)->setCheckState(0, Qt::Unchecked);
-            showExcluded(*it, lockReason(key));
+            showExcluded(*it, collectionFilter_.lockReason(key));
             continue;
         }
         clearExcludedLook(*it);
-        const QString inside = key + QLatin1Char(':');
-        Qt::CheckState state = Qt::Unchecked;
-        if (checkedTags_.contains(key))
-        {
-            state = Qt::Checked;
-        }
-        else if (std::any_of(checkedTags_.begin(), checkedTags_.end(),
-                             [&](const QString &checked) { return checked.startsWith(inside); }))
-        {
-            state = Qt::PartiallyChecked;
-        }
-        (*it)->setCheckState(0, state);
+        (*it)->setCheckState(0, state == TagState::Checked         ? Qt::Checked
+                                : state == TagState::PartlyChecked ? Qt::PartiallyChecked
+                                                                   : Qt::Unchecked);
     }
 }
 
@@ -538,14 +415,15 @@ void MonsterList::updateChips()
     {
         QListWidgetItem *item = tags_->item(row);
         const QString key = item->data(kTagKeyRole).toString();
-        if (isExcluded(key))
+        const monster::CollectionFilter::TagState state = collectionFilter_.state(key);
+        if (state == monster::CollectionFilter::TagState::Excluded)
         {
             item->setSelected(false);
-            showExcluded(item, lockReason(key));
+            showExcluded(item, collectionFilter_.lockReason(key));
         }
         else
         {
-            item->setSelected(checkedTags_.contains(key));
+            item->setSelected(state == monster::CollectionFilter::TagState::Checked);
             clearExcludedLook(item);
         }
     }
@@ -584,99 +462,6 @@ void MonsterList::clearExcludedLook(QListWidgetItem *item)
     item->setData(Qt::ToolTipRole, QVariant());
 }
 
-QStringList MonsterList::typedExclusions() const
-{
-    QStringList keys;
-    for (const QString &word : filter_->text().split(QLatin1Char(' '), Qt::SkipEmptyParts))
-    {
-        if (monster::isExclusionMark(word.front()))
-        {
-            if (const QString key = monster::tagKey(word.mid(1)); !key.isEmpty())
-            {
-                keys << key;
-            }
-        }
-    }
-    return keys;
-}
-
-QString MonsterList::lockReason(const QString &key) const
-{
-    for (const QString &typed : typedExclusions())
-    {
-        if (monster::tagsContainRun({key}, typed))
-        {
-            return tr("Excluded by filter");
-        }
-    }
-    for (const QString &excluded : excludedTags_)
-    {
-        if (excluded != key && monster::tagWithin(key, excluded))
-        {
-            return tr("Excluded with %1").arg(excluded);
-        }
-    }
-    return QString();
-}
-
-bool MonsterList::isExcluded(const QString &key) const
-{
-    return excludedTags_.contains(key) || !lockReason(key).isEmpty();
-}
-
-bool MonsterList::matches(const Entry &entry) const
-{
-    // Tags clicked to excluded hide every monster with them (or inside).
-    for (const QString &tag : entry.tags)
-    {
-        if (std::any_of(excludedTags_.begin(), excludedTags_.end(),
-                        [&](const QString &key) { return monster::tagWithin(tag, key); }))
-        {
-            return false;
-        }
-    }
-    if (!monster::tagsMatch(entry.tags, checkedTags_))
-    {
-        return false;
-    }
-    const QString haystack = QStringList{entry.name, entry.traits, entry.tags.join(QLatin1Char(' ')),
-                                         QFileInfo(entry.path).fileName()}
-                                 .join(QLatin1Char(' '));
-    for (const QString &word : filter_->text().split(QLatin1Char(' '), Qt::SkipEmptyParts))
-    {
-        // A leading -, ~ or ! excludes by tags only ("!ghost" hides any tag
-        // with a ghost part, at any depth); a lone symbol does nothing.
-        if (monster::isExclusionMark(word.front()))
-        {
-            if (const QString key = monster::tagKey(word.mid(1));
-                !key.isEmpty() && monster::tagsContainRun(entry.tags, key))
-            {
-                return false;
-            }
-            continue;
-        }
-        // A word naming a tag or namespace ("environment:", "environment:ocean")
-        // matches it and everything inside; other words match any text.
-        if (word.contains(QLatin1Char(':')))
-        {
-            if (const QString key = monster::tagKey(word); tagKeys_.contains(key))
-            {
-                if (std::none_of(entry.tags.begin(), entry.tags.end(),
-                                 [&](const QString &tag) { return monster::tagWithin(tag, key); }))
-                {
-                    return false;
-                }
-                continue;
-            }
-        }
-        if (!haystack.contains(word, Qt::CaseInsensitive))
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
 // A group per subfolder, then the monsters in the folder itself (folders
 // first, as in a file manager), each sorted by name. Three levels deep, as in
 // the Collection menu ("Humanoid / Human / Mercenary"); deeper folders get a
@@ -686,51 +471,15 @@ void MonsterList::rebuildTree()
 {
     const QSignalBlocker block(tree_);
     tree_->clear();
-    constexpr int kMaxDepth = 3;
-    using Group = std::vector<const Entry *>;
-    struct CaseInsensitiveLess
-    {
-        bool operator()(const QString &a, const QString &b) const
-        {
-            const int order = QString::compare(a, b, Qt::CaseInsensitive);
-            return order != 0 ? order < 0 : a < b; // "a" and "A" stay apart
-        }
-    };
-    struct Node
-    {
-        std::map<QString, std::unique_ptr<Node>, CaseInsensitiveLess> folders;
-        Group entries;
-    };
-    Node tree;
-    const QDir root(folder_);
-    int shown = 0;
+    std::vector<const Entry *> shownEntries;
     for (const Entry &entry : entries_)
     {
-        if (!matches(entry))
+        if (collectionFilter_.matches(entry))
         {
-            continue;
+            shownEntries.push_back(&entry);
         }
-        ++shown;
-        const QString path = root.relativeFilePath(QFileInfo(entry.path).absolutePath());
-        QStringList parts = path == QLatin1String(".") ? QStringList() : path.split(QLatin1Char('/'));
-        if (parts.size() > kMaxDepth)
-        {
-            const QString rest = parts.mid(kMaxDepth - 1).join(QLatin1Char('/'));
-            parts = parts.mid(0, kMaxDepth - 1);
-            parts.append(rest);
-        }
-        Node *node = &tree;
-        for (const QString &part : parts)
-        {
-            std::unique_ptr<Node> &child = node->folders[part];
-            if (!child)
-            {
-                child = std::make_unique<Node>();
-            }
-            node = child.get();
-        }
-        node->entries.push_back(&entry);
     }
+    const monster::CollectionGroup top = monster::groupByFolder(folder_, shownEntries);
     QTreeWidgetItem *currentItem = nullptr;
     // A folder's row: bold, not selectable, open.
     const auto addFolder = [](QTreeWidgetItem *item) {
@@ -741,10 +490,7 @@ void MonsterList::rebuildTree()
         item->setExpanded(true);
         return item;
     };
-    const auto addEntries = [&](QTreeWidgetItem *parent, Group &group) {
-        std::sort(group.begin(), group.end(), [](const Entry *a, const Entry *b) {
-            return QString::compare(a->name, b->name, Qt::CaseInsensitive) < 0;
-        });
+    const auto addEntries = [&](QTreeWidgetItem *parent, const std::vector<const Entry *> &group) {
         for (const Entry *entry : group)
         {
             auto *item = parent ? new QTreeWidgetItem(parent, {entry->name, entry->level})
@@ -763,17 +509,20 @@ void MonsterList::rebuildTree()
             }
         }
     };
-    const std::function<void(QTreeWidgetItem *, Node &)> addNode = [&](QTreeWidgetItem *parent, Node &node) {
-        for (auto &[name, child] : node.folders)
-        {
-            addNode(addFolder(parent ? new QTreeWidgetItem(parent, {name}) : new QTreeWidgetItem(tree_, {name})),
-                    *child);
-        }
-        addEntries(parent, node.entries);
-    };
-    addNode(nullptr, tree);
+    const std::function<void(QTreeWidgetItem *, const monster::CollectionGroup &)> addGroup =
+        [&](QTreeWidgetItem *parent, const monster::CollectionGroup &group) {
+            for (const monster::CollectionGroup &folder : group.folders)
+            {
+                addGroup(addFolder(parent ? new QTreeWidgetItem(parent, {folder.name})
+                                          : new QTreeWidgetItem(tree_, {folder.name})),
+                         folder);
+            }
+            addEntries(parent, group.entries);
+        };
+    addGroup(nullptr, top);
     // How many the filter and tags let through (all of them without one).
-    tree_->setHeaderLabels({tr("Creature or Hazard (%1)").arg(shown), tr("Level")});
+    tree_->setHeaderLabels(
+        {tr("Creature or Hazard (%1)").arg(static_cast<int>(shownEntries.size())), tr("Level")});
     if (currentItem)
     {
         tree_->setCurrentItem(currentItem);

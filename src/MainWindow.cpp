@@ -59,7 +59,6 @@
 
 #include <algorithm>
 #include <functional>
-#include <map>
 #include <memory>
 #include <utility>
 
@@ -854,55 +853,17 @@ void MainWindow::fillCollectionMenu()
     collectionMenu_->addSeparator();
 
     // A submenu per subfolder, by name, then the folder's own monsters
-    // (folders first, as in a file manager). Up to kMaxMenuDepth levels of
-    // submenus ("Humanoid / Human / Mercenary"); deeper folders get a
-    // submenu at the deepest level named by their path, beside their parent
-    // ("Mercenary/Elite" next to "Mercenary" inside "Human").
-    constexpr int kMaxMenuDepth = 3;
-    using Group = std::vector<const MonsterList::Entry *>;
-    struct CaseInsensitiveLess
-    {
-        bool operator()(const QString &a, const QString &b) const
-        {
-            const int order = QString::compare(a, b, Qt::CaseInsensitive);
-            return order != 0 ? order < 0 : a < b; // "a" and "A" stay apart
-        }
-    };
-    struct Node
-    {
-        std::map<QString, std::unique_ptr<Node>, CaseInsensitiveLess> folders;
-        Group monsters;
-    };
-    Node tree;
-    const QDir root(monsterList_->folder());
+    // (folders first, as in a file manager), grouped as in the list
+    // (monster::groupByFolder: three levels, "Mercenary/Elite" next to
+    // "Mercenary" inside "Human").
+    std::vector<const MonsterList::Entry *> all;
     for (const MonsterList::Entry &entry : monsterList_->entries())
     {
-        const QString path = root.relativeFilePath(QFileInfo(entry.path).absolutePath());
-        QStringList parts = path == QLatin1String(".") ? QStringList() : path.split(QLatin1Char('/'));
-        if (parts.size() > kMaxMenuDepth)
-        {
-            // The deepest submenu gets the rest of the path as its name.
-            const QString rest = parts.mid(kMaxMenuDepth - 1).join(QLatin1Char('/'));
-            parts = parts.mid(0, kMaxMenuDepth - 1);
-            parts.append(rest);
-        }
-        Node *node = &tree;
-        for (const QString &part : parts)
-        {
-            std::unique_ptr<Node> &child = node->folders[part];
-            if (!child)
-            {
-                child = std::make_unique<Node>();
-            }
-            node = child.get();
-        }
-        node->monsters.push_back(&entry);
+        all.push_back(&entry);
     }
+    const monster::CollectionGroup top = monster::groupByFolder(monsterList_->folder(), all);
     const auto escaped = [](QString text) { return text.replace(QLatin1Char('&'), QStringLiteral("&&")); };
-    const auto addMonsters = [&](QMenu *into, Group &group) {
-        std::sort(group.begin(), group.end(), [](const auto *a, const auto *b) {
-            return QString::compare(a->name, b->name, Qt::CaseInsensitive) < 0;
-        });
+    const auto addMonsters = [&](QMenu *into, const std::vector<const MonsterList::Entry *> &group) {
         for (const MonsterList::Entry *entry : group)
         {
             const QString label = entry->level.isEmpty()
@@ -918,15 +879,16 @@ void MainWindow::fillCollectionMenu()
             }
         }
     };
-    const std::function<void(QMenu *, Node &)> addNode = [&](QMenu *into, Node &node) {
-        for (auto &[name, child] : node.folders)
-        {
-            addNode(into->addMenu(escaped(name)), *child);
-        }
-        addMonsters(into, node.monsters);
-    };
-    addNode(collectionMenu_, tree);
-    if (tree.folders.empty() && tree.monsters.empty())
+    const std::function<void(QMenu *, const monster::CollectionGroup &)> addGroup =
+        [&](QMenu *into, const monster::CollectionGroup &group) {
+            for (const monster::CollectionGroup &folder : group.folders)
+            {
+                addGroup(into->addMenu(escaped(folder.name)), folder);
+            }
+            addMonsters(into, group.entries);
+        };
+    addGroup(collectionMenu_, top);
+    if (top.isEmpty())
     {
         collectionMenu_->addAction(tr("(Nothing in this folder)"))->setEnabled(false);
     }

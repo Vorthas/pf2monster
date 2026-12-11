@@ -50,3 +50,8 @@ endfunction()
 
 pf2monster_widget_test(AdjustmentEditorTests
     AdjustmentEditor.cpp AdjustmentEditor.h HomebrewEditor.cpp HomebrewEditor.h HelpDialog.cpp HelpDialog.h)
+
+# The Collection's list: chips and the tag tree (Find), typed filters,
+# folder groups.
+pf2monster_widget_test(MonsterListTests
+    MonsterList.cpp MonsterList.h TagCompleter.cpp TagCompleter.h)
