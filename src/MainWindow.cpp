@@ -9,7 +9,6 @@
 #include "Model/Homebrew.h"
 #include "Model/Mythic.h"
 #include "Model/Roadmaps.h"
-#include "Model/ScribeExport.h"
 #include "Model/TraitNotes.h"
 #include "Rendering/RenderScheduler.h"
 #include "Rendering/Theme.h"
@@ -49,8 +48,6 @@
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QRegularExpression>
-#include <QSaveFile>
 #include <QSettings>
 #include <QSplitter>
 #include <QStandardPaths>
@@ -475,10 +472,10 @@ MainWindow::MainWindow()
     renderer_ = std::make_unique<scribe::RenderScheduler>(
         [this] {
             return scribe::BuildJob(
-                [text = scribeText(previewMonster_ ? *previewMonster_ : monster()),
-                 theme = theme()](const std::atomic<bool> *cancel) {
+                [shown = statblock(previewMonster_ ? *previewMonster_ : monster())](
+                    const std::atomic<bool> *cancel) {
                     scribe::Render render;
-                    render.layout = monster::layoutStatblock(text, theme, cancel);
+                    render.layout = monster::layoutStatblock(shown.markdown(), shown.theme(), cancel);
                     return render;
                 });
         },
@@ -1026,13 +1023,6 @@ void MainWindow::setTheme(const QString &key)
     document_.change([&](monster::Monster &m) { m.theme = key; });
 }
 
-scribe::Theme MainWindow::theme() const
-{
-    scribe::Theme theme = scribe::Theme::preset(monster().theme);
-    theme.compactSpacing = compactAction_ && compactAction_->isChecked();
-    return theme;
-}
-
 void MainWindow::applyRoadmap(const QString &id)
 {
     const monster::Roadmap *roadmap = monster::findRoadmap(id);
@@ -1388,77 +1378,51 @@ void MainWindow::clearRoadmap()
     document_.change([](monster::Monster &m) { m.roadmap.clear(); });
 }
 
+QString MainWindow::askExportPath(const QString &title, const QString &suffix, const QString &filter)
+{
+    const QString folder = QSettings().value(kLastExportFolderKey, dialogFolder()).toString();
+    const QString path = QFileDialog::getSaveFileName(
+        this, title, QDir(folder).filePath(monster::exportFileName(monster().name, suffix)), filter);
+    if (!path.isEmpty())
+    {
+        QSettings().setValue(kLastExportFolderKey, QFileInfo(path).absolutePath());
+    }
+    return path;
+}
+
 void MainWindow::exportScribe()
 {
-    const QString &open = document_.path();
-    const QString base = open.isEmpty()
-                             ? QDir(dialogFolder()).filePath(
-                                   monster().name.trimmed().isEmpty() ? tr("monster")
-                                                                      : monster().name.trimmed())
-                             : QFileInfo(open).absoluteDir().filePath(QFileInfo(open).completeBaseName());
-    QString path = QFileDialog::getSaveFileName(this, tr("Export Scribe Markdown"),
-                                                base + QStringLiteral(".md"),
-                                                tr("Scribe markdown (*.md);;All files (*)"));
+    const QString path = askExportPath(tr("Export Scribe Markdown"), QStringLiteral(".md"),
+                                       tr("Scribe markdown (*.md);;All files (*)"));
     if (path.isEmpty())
     {
         return;
     }
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly) ||
-        file.write(scribeText(monster()).toUtf8()) < 0 || !file.commit())
+    QString error;
+    if (!statblock(monster()).writeMarkdown(path, &error))
     {
-        QMessageBox::warning(this, tr("Export Scribe Markdown"),
-                             tr("Couldn't write %1:\n%2")
-                                 .arg(QDir::toNativeSeparators(path), file.errorString()));
+        QMessageBox::warning(this, tr("Export Scribe Markdown"), error);
         return;
     }
     statusBar()->showMessage(tr("Exported %1").arg(QDir::toNativeSeparators(path)), 5000);
 }
 
-namespace
-{
-    // Where export dialogs start, and the file name they suggest.
-    QString exportPath(const QString &name, const QString &suffix)
-    {
-        const QString folder = QSettings()
-                                   .value(QStringLiteral("files/lastExportFolder"), dialogFolder())
-                                   .toString();
-        QString base = name.trimmed().isEmpty() ? QObject::tr("monster") : name.trimmed();
-        static const QRegularExpression unsafe(QStringLiteral(R"([\\/:*?"<>|\x00-\x1f])"));
-        base.replace(unsafe, QStringLiteral("_"));
-        return QDir(folder).filePath(base + suffix);
-    }
-
-    void rememberExportFolder(const QString &path)
-    {
-        QSettings().setValue(QStringLiteral("files/lastExportFolder"), QFileInfo(path).absolutePath());
-    }
-} // namespace
-
-// Laid out again here, on this thread: the PDF writer reads font data when
-// it finishes, outside any paintPage(), which the background layouts' fonts
-// don't allow (see textEngineMutex()). It's also always the latest monster.
 void MainWindow::exportPdf(bool a4)
 {
-    const QString path = QFileDialog::getSaveFileName(
-        this, a4 ? tr("Export PDF (A4 Page)") : tr("Export PDF (Statblock Size)"),
-        exportPath(monster().name, QStringLiteral(".pdf")), tr("PDF (*.pdf)"));
+    const QString path = askExportPath(a4 ? tr("Export PDF (A4 Page)") : tr("Export PDF (Statblock Size)"),
+                                       QStringLiteral(".pdf"), tr("PDF (*.pdf)"));
     if (path.isEmpty())
     {
         return;
     }
-    rememberExportFolder(path);
     QApplication::setOverrideCursor(Qt::WaitCursor);
-    const QString text = scribeText(monster());
-    const scribe::Theme theme = this->theme();
-    const std::shared_ptr<scribe::PageLayout> layout =
-        a4 ? monster::layoutStatblockOnA4(text, theme) : monster::layoutStatblock(text, theme);
-    const bool ok = layout && monster::writePdf(*layout, path, monster().name.trimmed());
+    QString error;
+    const bool ok =
+        statblock(monster()).writePdf(path, a4 ? monster::PdfPage::A4 : monster::PdfPage::Statblock, &error);
     QApplication::restoreOverrideCursor();
     if (!ok)
     {
-        QMessageBox::warning(this, tr("Export PDF"),
-                             tr("Couldn't write %1.").arg(QDir::toNativeSeparators(path)));
+        QMessageBox::warning(this, tr("Export PDF"), error);
         return;
     }
     statusBar()->showMessage(tr("Exported %1").arg(QDir::toNativeSeparators(path)), 5000);
@@ -1466,23 +1430,18 @@ void MainWindow::exportPdf(bool a4)
 
 void MainWindow::exportPng()
 {
-    const QString path = QFileDialog::getSaveFileName(
-        this, tr("Export PNG"), exportPath(monster().name, QStringLiteral(".png")), tr("PNG (*.png)"));
+    const QString path = askExportPath(tr("Export PNG"), QStringLiteral(".png"), tr("PNG (*.png)"));
     if (path.isEmpty())
     {
         return;
     }
-    rememberExportFolder(path);
     QApplication::setOverrideCursor(Qt::WaitCursor);
-    const std::shared_ptr<scribe::PageLayout> layout =
-        monster::layoutStatblock(scribeText(monster()), theme());
-    const bool ok = layout && !layout->pages().empty() &&
-                    monster::renderPage(*layout, 0, kPngDpi).save(path, "PNG");
+    QString error;
+    const bool ok = statblock(monster()).writePng(path, &error);
     QApplication::restoreOverrideCursor();
     if (!ok)
     {
-        QMessageBox::warning(this, tr("Export PNG"),
-                             tr("Couldn't write %1.").arg(QDir::toNativeSeparators(path)));
+        QMessageBox::warning(this, tr("Export PNG"), error);
         return;
     }
     statusBar()->showMessage(tr("Exported %1").arg(QDir::toNativeSeparators(path)), 5000);
@@ -1549,16 +1508,22 @@ QStringList MainWindow::importFiles(const QStringList &paths)
     return imported;
 }
 
-QString MainWindow::scribeText(const monster::Monster &monster) const
+monster::StatblockExport MainWindow::statblock(const monster::Monster &monster) const
 {
+    monster::ExportOptions options;
+    options.compactSpacing = compactAction_ && compactAction_->isChecked();
+    options.withoutLevel = withoutLevelAction_ && withoutLevelAction_->isChecked();
     // While a homebrew entry is previewed, the catalogue with it in.
-    const monster::Catalogue shown = previewDraft_ ? catalogue_.withDraft(*previewDraft_) : catalogue_;
-    return monster::toScribe(monster, shown, withoutLevelAction_ && withoutLevelAction_->isChecked());
+    if (previewDraft_)
+    {
+        return monster::StatblockExport(monster, catalogue_.withDraft(*previewDraft_), options);
+    }
+    return monster::StatblockExport(monster, catalogue_, options);
 }
 
 void MainWindow::copyScribe()
 {
-    QApplication::clipboard()->setText(scribeText(monster()));
+    QApplication::clipboard()->setText(statblock(monster()).markdown());
     statusBar()->showMessage(tr("Scribe markdown copied to the clipboard"), 5000);
 }
 

@@ -5,8 +5,6 @@
 
 #include "Rendering/PageLayout.h"
 
-#include <QImage>
-
 #include <atomic>
 #include <memory>
 
@@ -23,11 +21,6 @@ namespace monster
     // the top of the first (and continuing on the next if it is that long).
     std::shared_ptr<scribe::PageLayout> layoutStatblockOnA4(const QString &scribeText,
                                                             scribe::Theme theme);
-    // Writes every page of `layout` to a PDF at `path`, text as text (one
-    // unit is one point). Call on the thread that built the layout: the PDF
-    // writer reads the fonts once painting is over (see textEngineMutex()).
-    bool writePdf(const scribe::PageLayout &layout, const QString &path, const QString &title);
-
-    // Page `page` of `layout` as an image at `dpi`, on white.
-    QImage renderPage(const scribe::PageLayout &layout, int page, qreal dpi);
+    // Writing the pages (PDF, image): scribe::writePdf and
+    // scribe::renderPage in Rendering/PageOutput.h, shared with pf2scribe.
 } // namespace monster

@@ -19,6 +19,8 @@ include(cmake/ModelSources.cmake)
 set(PF2MONSTER_APP_SOURCES
     src/Appearance.cpp
     src/Appearance.h
+    src/Export/StatblockExport.cpp
+    src/Export/StatblockExport.h
     src/MainWindow.cpp
     src/MainWindow.h
     ${PF2MONSTER_MODEL_SOURCES}
@@ -29,6 +31,8 @@ set(PF2MONSTER_APP_SOURCES
     src/Rendering/ImageCache.h
     src/Rendering/PageLayout.cpp
     src/Rendering/PageLayout.h
+    src/Rendering/PageOutput.cpp
+    src/Rendering/PageOutput.h
     src/Rendering/RenderScheduler.cpp
     src/Rendering/RenderScheduler.h
     src/Rendering/ScribeParser.cpp

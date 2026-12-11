@@ -6,15 +6,17 @@
 // For each creature or hazard file: writes its Scribe text (as the app
 // exports it, and with Proficiency without Level) to
 // <output>/<n>-<file name>.txt, renders its statblock as the preview does
-// and writes a hash of the image to <output>/hashes.txt. Run it before and
+// (monster::StatblockExport, the app's options off) and writes a hash of
+// the image to <output>/hashes.txt. Run it before and
 // after a change and diff the two output folders: the text shows what
 // changed, the hashes whether the picture did. Files that aren't a creature
 // or hazard (adjustments, templates) are skipped.
 
+#include "Export/StatblockExport.h"
 #include "Model/Catalogue.h"
 #include "Model/Monster.h"
-#include "Model/ScribeExport.h"
 #include "Rendering/Fonts.h"
+#include "Rendering/PageOutput.h"
 #include "Rendering/Statblock.h"
 
 #include <QApplication>
@@ -96,17 +98,20 @@ int main(int argc, char **argv)
         // The number keeps two files with the same name in different
         // folders apart; the order is the order given.
         const QString stem = QStringLiteral("%1-%2").arg(i - 1, 3, 10, QLatin1Char('0')).arg(QFileInfo(path).completeBaseName());
-        const QString text = monster::toScribe(*m, catalogue, false);
-        const QString withoutLevel = monster::toScribe(*m, catalogue, true);
+        const monster::StatblockExport shown(*m, catalogue, monster::ExportOptions());
+        monster::ExportOptions lowered;
+        lowered.withoutLevel = true;
+        const QString &text = shown.markdown();
+        const QString withoutLevel = monster::StatblockExport(*m, catalogue, lowered).markdown();
         writeText(out.filePath(stem + QStringLiteral(".txt")),
                   QStringLiteral("# %1\n\n%2\n# Proficiency without Level\n\n%3").arg(path, text, withoutLevel));
 
         const std::shared_ptr<scribe::PageLayout> layout =
-            monster::layoutStatblock(text, scribe::Theme::preset(m->theme));
+            monster::layoutStatblock(text, shown.theme());
         QByteArray digest = "no layout";
         if (layout)
         {
-            const QImage image = monster::renderPage(*layout, 0, 96).convertToFormat(QImage::Format_ARGB32);
+            const QImage image = scribe::renderPage(*layout, 0, 96).convertToFormat(QImage::Format_ARGB32);
             QCryptographicHash hash(QCryptographicHash::Sha256);
             hash.addData(QByteArrayView(reinterpret_cast<const char *>(image.constBits()), image.sizeInBytes()));
             digest = hash.result().toHex() + ' ' + QByteArray::number(image.width()) + 'x' +

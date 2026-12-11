@@ -12,7 +12,7 @@
 
 namespace monster
 {
-    QString fileFor(const QString &dir, const QString &name, const QString &except)
+    QString safeFileName(const QString &name, const QString &fallback)
     {
         static const QRegularExpression unsafe(QStringLiteral(R"([\\/:*?"<>|\x00-\x1f])"));
         QString base = QString(name).replace(unsafe, QStringLiteral("_")).simplified();
@@ -20,10 +20,12 @@ namespace monster
         {
             base.remove(0, 1);
         }
-        if (base.isEmpty())
-        {
-            base = QObject::tr("Unnamed");
-        }
+        return base.isEmpty() ? fallback : base;
+    }
+
+    QString fileFor(const QString &dir, const QString &name, const QString &except)
+    {
+        const QString base = safeFileName(name, QObject::tr("Unnamed"));
         const QDir folder(dir);
         const QString exceptPath = except.isEmpty() ? QString() : QFileInfo(except).absoluteFilePath();
         for (int n = 1;; ++n)

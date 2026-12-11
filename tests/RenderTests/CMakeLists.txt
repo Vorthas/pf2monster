@@ -11,6 +11,7 @@ set(PF2MONSTER_RENDERING_SOURCES
     "${CMAKE_SOURCE_DIR}/src/Rendering/Fonts.cpp"
     "${CMAKE_SOURCE_DIR}/src/Rendering/ImageCache.cpp"
     "${CMAKE_SOURCE_DIR}/src/Rendering/PageLayout.cpp"
+    "${CMAKE_SOURCE_DIR}/src/Rendering/PageOutput.cpp"
     "${CMAKE_SOURCE_DIR}/src/Rendering/RenderScheduler.cpp"
     "${CMAKE_SOURCE_DIR}/src/Rendering/ScribeParser.cpp"
     "${CMAKE_SOURCE_DIR}/src/Rendering/Theme.cpp"
@@ -51,3 +52,7 @@ pf2monster_render_test(ImageListTests)
 # Trait badge rows: squeezed before they wrap, wrapping between whole badges,
 # copied text (one word per badge, repeats included), colours, end caps.
 pf2monster_render_test(TraitRowTests)
+
+# Writing a layout's pages: the PDF (every page, the page size, title,
+# creator, progress) and a page as an image.
+pf2monster_render_test(PageOutputTests)

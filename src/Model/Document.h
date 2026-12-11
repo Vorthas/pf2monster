@@ -16,6 +16,10 @@
 
 namespace monster
 {
+    // `name` as a file name's base: the characters file systems refuse
+    // replaced ("A/B" to "A_B"), spaces simplified, leading dots dropped;
+    // `fallback` if nothing is left.
+    QString safeFileName(const QString &name, const QString &fallback);
     // A file name for a creature or hazard called `name`: "Temple
     // Guard.json", with the characters file systems refuse replaced. In
     // `dir`, and not taken by another file than `except` ("Temple Guard

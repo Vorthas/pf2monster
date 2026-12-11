@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Export/StatblockExport.h"
 #include "Model/Catalogue.h"
 #include "Model/Document.h"
 #include "Model/Monster.h"
@@ -89,11 +90,10 @@ private:
     // Gives the open monster theme `key` (an undoable edit) and makes it
     // the one new monsters get.
     void setTheme(const QString &key);
-    // The open monster's theme, with the spacing chosen under View.
-    scribe::Theme theme() const;
-    // The monster's Scribe markdown, with Proficiency without Level when
-    // it's on.
-    QString scribeText(const monster::Monster &monster) const;
+    // `monster`'s Statblock as the preview and the exports make it: the
+    // catalogue shown (with the homebrew draft while one is previewed) and
+    // the View and Creature or Hazard options.
+    monster::StatblockExport statblock(const monster::Monster &monster) const;
     void applyRoadmap(const QString &id);
     void clearRoadmap();
     void addModifier(const QString &id);
@@ -129,6 +129,9 @@ private:
     void copyScribe();
     void exportPdf(bool a4);
     void exportPng();
+    // Asks where to export to, starting in the last export folder with the
+    // creature or hazard's name; empty if cancelled. Remembers the folder.
+    QString askExportPath(const QString &title, const QString &suffix, const QString &filter);
     void importFromWebsite();
     // Copies these website downloads into the collection; returns the new
     // files.
@@ -175,8 +178,6 @@ private:
     // Each panel's share of the window's width (editor, preview).
     std::array<double, 2> panelShares_{0.73, 0.27};
 
-    static constexpr qreal kPngDpi = 300;
-
     static constexpr const char *kPanelSharesKey = "window/panelShares";
     static constexpr const char *kGeometryKey = "window/geometry";
     static constexpr const char *kListSplitKey = "window/listSplit";
@@ -186,6 +187,7 @@ private:
     static constexpr const char *kCompactKey = "view/compactSpacing";
     static constexpr const char *kWithoutLevelKey = "view/proficiencyWithoutLevel";
     static constexpr const char *kLastFolderKey = "files/lastFolder";
+    static constexpr const char *kLastExportFolderKey = "files/lastExportFolder";
     static constexpr const char *kCollectionKey = "collection/folder";
     static constexpr const char *kLastMonsterKey = "collection/lastMonster";
 };
