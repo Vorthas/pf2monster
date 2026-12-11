@@ -95,6 +95,9 @@ private:
     // GM Core's notes for the monster's type and traits.
     void updateTraitNotes();
     void updateRecallWarning();
+    // Shows the warning naming the statistics whose benchmark from the file
+    // isn't one of their table's.
+    void updateBenchmarkWarning();
     // Shows the "NC" boxes while the monster has a non-combat level.
     void updateNonCombat();
     // Shows the Thresholds row while the traits include "troop".
@@ -173,6 +176,9 @@ private:
     QWidget *modifiersRow_ = nullptr;
     QLabel *stackWarning_ = nullptr;
     QLabel *recallWarning_ = nullptr;
+    QLabel *benchmarkWarning_ = nullptr;
+    // Each statistic row's label, for the benchmark warning.
+    std::vector<std::pair<QString, QString>> statLabels_;
     QLabel *adjustedLevel_ = nullptr;
     // The hints in the additional spell lists' rows, made with the rows.
     std::vector<std::function<void()>> listHintUpdaters_;

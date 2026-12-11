@@ -10,6 +10,7 @@
 #include "Model/Roadmaps.h"
 #include "Model/StatblockText.h"
 #include "Model/TraitNotes.h"
+#include "Widgets/BenchmarkBox.h"
 #include "Widgets/EntryList.h"
 #include "Widgets/TagCompleter.h"
 
@@ -109,18 +110,6 @@ namespace
             {"1 minute", "1 minute"},
             {"10 minutes", "10 minutes"}};
         return list;
-    }
-
-    Choices benchmarkChoices(monster::Table table)
-    {
-        Choices choices;
-        for (const QString &name : monster::benchmarks(table))
-        {
-            QString label = name;
-            label[0] = label[0].toUpper();
-            choices.emplace_back(name, label);
-        }
-        return choices;
     }
 
     // Shows a hint in `label`, in italics with a tooltip when it is
@@ -250,6 +239,15 @@ MonsterEditor::MonsterEditor(const monster::Catalogue &catalogue, QWidget *paren
     row->addWidget(scrolls_[2], 1);
     using monster::Monster;
     auto m = [this]() -> Monster & { return *monster_; };
+
+    // A file's benchmark that its table doesn't have (an "extreme" Hit
+    // Points): named here, its box outlined in red (BenchmarkBox).
+    benchmarkWarning_ = new QLabel;
+    benchmarkWarning_->setObjectName(QStringLiteral("benchmarkWarning"));
+    benchmarkWarning_->setWordWrap(true);
+    benchmarkWarning_->setTextFormat(Qt::RichText);
+    benchmarkWarning_->hide();
+    connect(this, &MonsterEditor::changed, this, &MonsterEditor::updateBenchmarkWarning);
 
     // General.
     {
@@ -1058,6 +1056,7 @@ void MonsterEditor::reflow(int columns)
             delete item; // the sections are moved, not deleted
         }
     }
+    columnLayouts_[0]->addWidget(benchmarkWarning_);
     for (const Section &section : sections_)
     {
         columnLayouts_[std::min(section.group, columns - 1)]->addWidget(section.box);
@@ -1108,6 +1107,7 @@ void MonsterEditor::load()
     rebuildSpellLists();
     rebuildModifiers();
     refreshHints();
+    updateBenchmarkWarning();
     loading_ = false;
 }
 
@@ -1210,6 +1210,47 @@ void MonsterEditor::updateRecallWarning()
                                !monster::hasCreatureTypeTrait(monster::adjusted(*monster_, catalogue_)));
 }
 
+void MonsterEditor::updateBenchmarkWarning()
+{
+    QStringList wrong;
+    if (monster_)
+    {
+        const auto add = [&wrong](const QString &label, const QString &benchmark) {
+            wrong << QStringLiteral("%1 (\"%2\")").arg(label, benchmark);
+        };
+        for (const auto &[key, stat] : monster_->stats)
+        {
+            const std::optional<monster::Table> table = monster::tableFor(key);
+            const auto found = std::find_if(statLabels_.begin(), statLabels_.end(),
+                                            [&key](const auto &entry) { return entry.first == key; });
+            if (!table || found == statLabels_.end() || BenchmarkBox::known(*table, stat.benchmark))
+            {
+                continue;
+            }
+            add(stat.name.isEmpty() ? found->second : stat.name, stat.benchmark);
+        }
+        for (const monster::SpellList &list : monster_->morespells)
+        {
+            const QString name = list.name.isEmpty() ? tr("spell list") : list.name;
+            if (!BenchmarkBox::known(monster::Table::SpellAttack, list.spellattack.benchmark))
+            {
+                add(tr("Spell attack, %1").arg(name), list.spellattack.benchmark);
+            }
+            if (!BenchmarkBox::known(monster::Table::SpellDc, list.spelldc.benchmark))
+            {
+                add(tr("Spell DC, %1").arg(name), list.spelldc.benchmark);
+            }
+        }
+    }
+    benchmarkWarning_->setText(
+        QStringLiteral("<span style=\"color:#d03030\">%1</span>")
+            .arg(tr("This file has an erroneous benchmark value: %1. Choose another from the box "
+                    "outlined in red.")
+                     .arg(wrong.join(QStringLiteral(", ")))
+                     .toHtmlEscaped()));
+    benchmarkWarning_->setVisible(!wrong.isEmpty());
+}
+
 void MonsterEditor::refreshHints()
 {
     if (!monster_)
@@ -1271,17 +1312,24 @@ void MonsterEditor::addStat(QGridLayout *grid, int row, const QString &label,
     auto *hint = new QLabel;
     hint->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     hint->setMinimumWidth(fontMetrics().horizontalAdvance(QStringLiteral("+88 to +88")));
-    QComboBox *benchmark = nullptr;
+    BenchmarkBox *benchmark = nullptr;
     if (table)
     {
-        benchmark = makeCombo(benchmarkChoices(*table));
+        benchmark = new BenchmarkBox(*table);
         grid->addWidget(benchmark, row, 1);
         connect(benchmark, &QComboBox::activated, this, [this, key, benchmark] {
             monster_->stat(key).benchmark = benchmark->currentData().toString();
+            benchmark->select(monster_->stat(key).benchmark);
             refreshHints();
             emit changed();
         });
-        statLoaders_->push_back([this, benchmark, key] { selectIn(benchmark, monster_->stat(key).benchmark); });
+        statLoaders_->push_back([this, benchmark, key] { benchmark->select(monster_->stat(key).benchmark); });
+        const auto found = std::find_if(statLabels_.begin(), statLabels_.end(),
+                                        [&key](const auto &entry) { return entry.first == key; });
+        if (found == statLabels_.end())
+        {
+            statLabels_.emplace_back(key, label);
+        }
     }
     grid->addWidget(hint, row, 2);
     grid->addWidget(value, row, 3);
@@ -1361,7 +1409,7 @@ void MonsterEditor::addStat(QGridLayout *grid, int row, const QString &label,
         monster_->stat(key).benchmark = name;
         if (benchmark)
         {
-            selectIn(benchmark, name);
+            benchmark->select(name);
         }
         refreshHints();
         emit changed();
@@ -1817,8 +1865,8 @@ QWidget *MonsterEditor::spellListRow(int i)
           std::tuple{2, tr("Spell DC"), monster::Table::SpellDc, &monster::SpellList::spelldc}})
     {
         const monster::Stat &stat = list.*member;
-        QComboBox *benchmark = makeCombo(benchmarkChoices(table));
-        selectIn(benchmark, stat.benchmark);
+        auto *benchmark = new BenchmarkBox(table);
+        benchmark->select(stat.benchmark);
         auto *hint = new QLabel;
         hint->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         hint->setMinimumWidth(fontMetrics().horizontalAdvance(QStringLiteral("+88 to +88")));
@@ -1843,6 +1891,7 @@ QWidget *MonsterEditor::spellListRow(int i)
         });
         connect(benchmark, &QComboBox::activated, this, [this, benchmark, stat_] {
             stat_().benchmark = benchmark->currentData().toString();
+            benchmark->select(stat_().benchmark);
             refreshHints();
             emit changed();
         });

@@ -45,6 +45,8 @@ set(PF2MONSTER_APP_SOURCES
     src/Rendering/TraitRow.h
     src/Widgets/AdjustmentEditor.cpp
     src/Widgets/AdjustmentEditor.h
+    src/Widgets/BenchmarkBox.cpp
+    src/Widgets/BenchmarkBox.h
     src/Widgets/EntryList.cpp
     src/Widgets/EntryList.h
     src/Widgets/FavoritesFileDialog.cpp

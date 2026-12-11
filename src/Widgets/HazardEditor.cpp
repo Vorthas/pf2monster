@@ -6,6 +6,7 @@
 #include "Model/Adjustments.h"
 #include "Model/Benchmarks.h"
 #include "Model/StatblockText.h"
+#include "Widgets/BenchmarkBox.h"
 #include "Widgets/EntryList.h"
 #include "Widgets/TagCompleter.h"
 
@@ -86,18 +87,6 @@ namespace
                                   {"two", "Two"},        {"three", "Three"},
                                   {"free", "Free"},      {"reaction", "Reaction"}};
         return list;
-    }
-
-    Choices benchmarkChoices(monster::Table table)
-    {
-        Choices choices;
-        for (const QString &name : monster::benchmarks(table))
-        {
-            QString label = name;
-            label[0] = label[0].toUpper();
-            choices.emplace_back(name, label);
-        }
-        return choices;
     }
 
     // Shows a hint in `label`, in italics with a tooltip when it is
@@ -892,14 +881,15 @@ void HazardEditor::addStat(QGridLayout *grid, int row, QWidget *label, const QSt
     const std::optional<monster::Table> table = monster::hazardTableFor(key);
     if (table && !monster::benchmarks(*table).isEmpty())
     {
-        QComboBox *benchmark = makeCombo(benchmarkChoices(*table));
+        auto *benchmark = new BenchmarkBox(*table);
         grid->addWidget(benchmark, row, 1);
         connect(benchmark, &QComboBox::activated, this, [this, key, benchmark] {
             monster_->stat(key).benchmark = benchmark->currentData().toString();
+            benchmark->select(monster_->stat(key).benchmark);
             refreshHints();
             emit changed();
         });
-        loaders_.push_back([this, benchmark, key] { selectIn(benchmark, monster_->stat(key).benchmark); });
+        loaders_.push_back([this, benchmark, key] { benchmark->select(monster_->stat(key).benchmark); });
     }
     auto *hint = new QLabel;
     hint->setAlignment(Qt::AlignRight | Qt::AlignVCenter);

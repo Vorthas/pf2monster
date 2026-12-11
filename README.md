@@ -32,9 +32,11 @@ If you have non-free fonts in your `fonts/` directory (see Fonts below), also ad
 
 You can build and run the tests by running `tools/check.sh` after building the project.
 
+After building, `./install.sh` copies the binary to `~/bin/pf2tools/pf2monster`
+
 ### Running
 
-Simply run `./build/pf2monster`
+Simply run `./build/pf2monster` or `~/bin/pf2tools/pf2monster` if it was copied to there with `install.sh`
 
 ## Fonts
 

@@ -58,3 +58,9 @@ pf2monster_widget_test(MonsterListTests
 
 # The file dialogs' favorite folders (Todo item 14).
 pf2monster_widget_test(FavoritesFileDialogTests FavoritesFileDialog.cpp FavoritesFileDialog.h)
+
+# The creature form's benchmark boxes with a benchmark the table doesn't
+# have (an "extreme" Hit Points).
+pf2monster_widget_test(BenchmarkBoxTests
+    BenchmarkBox.cpp BenchmarkBox.h MonsterEditor.cpp MonsterEditor.h
+    EntryList.cpp EntryList.h TagCompleter.cpp TagCompleter.h)
