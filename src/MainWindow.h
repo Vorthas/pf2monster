@@ -4,18 +4,16 @@
 #pragma once
 
 #include "Model/Catalogue.h"
+#include "Model/Document.h"
 #include "Model/Monster.h"
 #include "Rendering/Statblock.h"
 
 #include <QJsonObject>
 #include <QMainWindow>
-#include <QTimer>
 
 #include <array>
-#include <map>
 #include <memory>
 #include <optional>
-#include <vector>
 
 class HazardEditor;
 class MonsterEditor;
@@ -53,41 +51,32 @@ protected:
 private:
     void newMonster();
     void newHazard();
+    // Starts `monster` as a new document, with the theme last picked.
+    void startNew(monster::Monster monster);
     void open();
     void chooseFolder();
     bool save();
     bool saveAs();
-    bool saveTo(const QString &path);
+    // Tells the user why a save failed (`error`); false.
+    bool saveFailed(const QString &error);
+    // After a save: remembered as the last one, shown in the list.
+    void saved();
     void duplicateMonster();
     void deleteMonster();
     // Asks what to do with unsaved changes; false to stay.
     bool maybeSave();
     // Opens the monster picked in the list (after maybeSave()).
     void switchTo(const QString &path);
-    // Shows monster_ as just loaded or created: nothing to save.
+    // Shows the open document's creature or hazard as it is now (after
+    // monster::Document::replaced): the form, the menus, the statblock.
     void showMonster();
     // Shows the monster in its form: the hazard form for a hazard, the
     // creature form otherwise, with the monster list under it.
     void loadEditor();
-    void updateModified();
+    // The title and the undo actions (after monster::Document::stateChanged).
     void updateTitle();
-
-    // Undo: the monster's state before each burst of edits.
+    // A form changed the creature or hazard.
     void edited();
-    void finishEdit();
-    void undo();
-    void redo();
-    void updateUndoActions();
-    struct History
-    {
-        std::vector<monster::Monster> undo;
-        std::vector<monster::Monster> redo;
-    };
-    History &history() { return histories_[path_]; }
-
-    // Records a change made from a menu (the monster was `before`) as one
-    // undo step and shows it.
-    void commitChange(monster::Monster before);
 
     // Fills the Collection menu with the folder's monsters.
     void fillCollectionMenu();
@@ -131,6 +120,9 @@ private:
     // The options dialog of the applied adjustment at `index`, or of a new
     // one with this id (index -1); false if it was cancelled.
     bool editOptions(int index, const QString &id = QString());
+    // Gives the applied adjustment at `index` these options, or adds `id`
+    // with them (index -1): one undo step, if it changes anything.
+    void setOptions(int index, const QString &id, const QJsonObject &options);
     // The applied adjustment's dialog, whichever it has.
     void editModifier(int index);
     void exportScribe();
@@ -151,19 +143,12 @@ private:
     monster::Catalogue catalogue_;
     // The homebrew entry being edited, while its editor shows a preview.
     std::optional<monster::Modifier> previewDraft_;
-    monster::Monster monster_;
+    // The open creature or hazard, its file and its undo history.
+    monster::Document document_;
+    const monster::Monster &monster() const { return document_.monster(); }
     // The open monster with the homebrew entry being edited applied, shown
     // instead of it while the editor is open.
     std::optional<monster::Monster> previewMonster_;
-    QString path_;      // empty until saved or opened
-    QJsonObject saved_; // the monster as on disk, to tell whether it changed
-    QString savedName_; // its name then: renaming the monster renames the file
-    bool modified_ = false;
-
-    // Undo history per monster file ("" for a new one) while the app runs.
-    std::map<QString, History> histories_;
-    monster::Monster beforeEdit_; // the state the current burst started from
-    QTimer editBurst_;            // edits this close together undo as one
     QAction *undoAction_ = nullptr;
     QAction *redoAction_ = nullptr;
 

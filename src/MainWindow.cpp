@@ -71,12 +71,6 @@ namespace
     // A pause after an edit before the statblock is laid out again, so a
     // burst of typing costs one build.
     constexpr int kBuildDelay = 100;
-    // Edits closer together than this undo as one step (a word typed, a
-    // number changed).
-    constexpr int kEditBurst = 700;
-    // Undo steps kept per monster.
-    constexpr size_t kMaxUndo = 200;
-
     // How a monster stores theme `key`: empty for Pathfinder (the first
     // preset), and for keys this build doesn't know, which show as it.
     QString themeKey(const QString &key)
@@ -211,34 +205,6 @@ namespace
             .filePath(QStringLiteral("PF2e Monsters"));
     }
 
-    // A file name for a monster called `name`: "Temple Guard.json", with the
-    // characters file systems refuse replaced. In `dir`, and not taken by
-    // another file than `except` ("Temple Guard 2.json" if it is).
-    QString fileFor(const QString &dir, const QString &name, const QString &except = QString())
-    {
-        static const QRegularExpression unsafe(QStringLiteral(R"([\\/:*?"<>|\x00-\x1f])"));
-        QString base = QString(name).replace(unsafe, QStringLiteral("_")).simplified();
-        while (base.startsWith(QLatin1Char('.')))
-        {
-            base.remove(0, 1);
-        }
-        if (base.isEmpty())
-        {
-            base = QObject::tr("Unnamed");
-        }
-        const QDir folder(dir);
-        const QString exceptPath = except.isEmpty() ? QString() : QFileInfo(except).absoluteFilePath();
-        for (int n = 1;; ++n)
-        {
-            const QString candidate = folder.absoluteFilePath(
-                (n == 1 ? base : QStringLiteral("%1 %2").arg(base).arg(n)) + QStringLiteral(".json"));
-            if (!QFileInfo::exists(candidate) || candidate == exceptPath)
-            {
-                return candidate;
-            }
-        }
-    }
-
     bool matchesAny(const QKeySequence &pressed, QKeySequence::StandardKey key)
     {
         const QList<QKeySequence> bindings = QKeySequence::keyBindings(key);
@@ -259,6 +225,8 @@ MainWindow::MainWindow()
         QSettings().setValue(kListSplitKey, editor_->cornerSplitter()->saveState());
     });
     connect(editor_, &MonsterEditor::changed, this, &MainWindow::edited);
+    connect(&document_, &monster::Document::replaced, this, &MainWindow::showMonster);
+    connect(&document_, &monster::Document::stateChanged, this, &MainWindow::updateTitle);
     connect(editor_, &MonsterEditor::editModifierRequested, this, [this](int index) { editModifier(index); });
     // Hazards have a form of their own; the monster list moves to whichever
     // is shown (loadEditor()), the handle between them saved alike.
@@ -357,8 +325,8 @@ MainWindow::MainWindow()
 
     // Edit menu: undo and redo across the whole form.
     QMenu *editMenu = menuBar()->addMenu(tr("&Edit"));
-    undoAction_ = editMenu->addAction(tr("&Undo"), QKeySequence::Undo, this, &MainWindow::undo);
-    redoAction_ = editMenu->addAction(tr("&Redo"), QKeySequence::Redo, this, &MainWindow::redo);
+    undoAction_ = editMenu->addAction(tr("&Undo"), QKeySequence::Undo, &document_, &monster::Document::undo);
+    redoAction_ = editMenu->addAction(tr("&Redo"), QKeySequence::Redo, &document_, &monster::Document::redo);
     // Text fields have their own Ctrl+Z; the form's undo goes first (see
     // eventFilter()).
     qApp->installEventFilter(this);
@@ -389,7 +357,7 @@ MainWindow::MainWindow()
         connect(action, &QAction::triggered, this, [this, action] { setTheme(action->data().toString()); });
     }
     connect(themeMenu, &QMenu::aboutToShow, this, [this, themes] {
-        const QString current = themeKey(monster_.theme);
+        const QString current = themeKey(monster().theme);
         for (QAction *action : themes->actions())
         {
             action->setChecked(action->data().toString() == current);
@@ -507,7 +475,7 @@ MainWindow::MainWindow()
     renderer_ = std::make_unique<scribe::RenderScheduler>(
         [this] {
             return scribe::BuildJob(
-                [text = scribeText(previewMonster_ ? *previewMonster_ : monster_),
+                [text = scribeText(previewMonster_ ? *previewMonster_ : monster()),
                  theme = theme()](const std::atomic<bool> *cancel) {
                     scribe::Render render;
                     render.layout = monster::layoutStatblock(text, theme, cancel);
@@ -518,9 +486,6 @@ MainWindow::MainWindow()
     connect(renderer_.get(), &scribe::RenderScheduler::shown, this, [this](const scribe::Render &render) {
         preview_->setPageLayout(render.layout); // the previous layout is freed here
     });
-    editBurst_.setSingleShot(true);
-    editBurst_.setInterval(kEditBurst);
-    connect(&editBurst_, &QTimer::timeout, this, &MainWindow::finishEdit);
 
     // Help menu.
     QMenu *helpMenu = menuBar()->addMenu(tr("&Help"));
@@ -539,8 +504,8 @@ MainWindow::MainWindow()
 
     // The collection, and the monster that was open last time.
     openFolder(QSettings().value(kCollectionKey, defaultCollection()).toString());
-    saved_ = monster_.toJson(); // a new, empty monster: nothing to save
-    showMonster();
+    showMonster(); // a new, empty creature: nothing to save
+    updateTitle();
     const QString last = QSettings().value(kLastMonsterKey).toString();
     if (!last.isEmpty() && QFileInfo::exists(last))
     {
@@ -559,25 +524,21 @@ MainWindow::~MainWindow()
 bool MainWindow::openFile(const QString &path)
 {
     QString error;
-    std::optional<monster::Monster> loaded = monster::Monster::load(path, &error);
+    // Places for the abilities its adjustments make (Mythic's), if the file
+    // has none yet: not a change to save.
+    const bool loaded = document_.load(path, &error, [this](monster::Monster &m) {
+        monster::syncGeneratedSpecials(m, catalogue_);
+    });
     if (!loaded)
     {
         QMessageBox::warning(this, tr("Open Creature or Hazard"),
                              tr("Couldn't open %1:\n%2")
                                  .arg(QDir::toNativeSeparators(path), error));
-        monsterList_->setCurrent(path_);
+        monsterList_->setCurrent(document_.path());
         return false;
     }
-    monster_ = std::move(*loaded);
-    // Places for the abilities its adjustments make (Mythic's), if the file
-    // has none yet: not a change to save.
-    monster::syncGeneratedSpecials(monster_, catalogue_);
-    path_ = QFileInfo(path).absoluteFilePath();
-    saved_ = monster_.toJson();
-    savedName_ = monster_.name;
-    QSettings().setValue(kLastMonsterKey, path_);
-    showMonster();
-    monsterList_->setCurrent(path_);
+    QSettings().setValue(kLastMonsterKey, document_.path());
+    monsterList_->setCurrent(document_.path());
     statusBar()->showMessage(tr("Opened %1").arg(QDir::toNativeSeparators(path)), 5000);
     return true;
 }
@@ -585,7 +546,7 @@ bool MainWindow::openFile(const QString &path)
 void MainWindow::openFolder(const QString &folder)
 {
     monsterList_->setFolder(folder);
-    monsterList_->setCurrent(path_);
+    monsterList_->setCurrent(document_.path());
     QSettings().setValue(kCollectionKey, monsterList_->folder());
 }
 
@@ -627,33 +588,24 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 
 void MainWindow::newMonster()
 {
-    if (!maybeSave())
+    if (maybeSave())
     {
-        return;
+        startNew(monster::Monster());
     }
-    monster_ = monster::Monster();
-    monster_.theme = themeKey(newTheme_);
-    path_.clear();
-    saved_ = monster_.toJson();
-    savedName_.clear();
-    histories_.erase(QString());
-    showMonster();
-    monsterList_->setCurrent(QString());
 }
 
 void MainWindow::newHazard()
 {
-    if (!maybeSave())
+    if (maybeSave())
     {
-        return;
+        startNew(monster::Monster::newHazard());
     }
-    monster_ = monster::Monster::newHazard();
-    monster_.theme = themeKey(newTheme_);
-    path_.clear();
-    saved_ = monster_.toJson();
-    savedName_.clear();
-    histories_.erase(QString());
-    showMonster();
+}
+
+void MainWindow::startNew(monster::Monster monster)
+{
+    monster.theme = themeKey(newTheme_);
+    document_.startNew(std::move(monster));
     monsterList_->setCurrent(QString());
 }
 
@@ -684,54 +636,37 @@ void MainWindow::chooseFolder()
 
 void MainWindow::switchTo(const QString &path)
 {
-    if (QFileInfo(path).absoluteFilePath() == path_)
+    if (QFileInfo(path).absoluteFilePath() == document_.path())
     {
         return;
     }
     if (!maybeSave())
     {
-        monsterList_->setCurrent(path_); // stay on this one
+        monsterList_->setCurrent(document_.path()); // stay on this one
         return;
     }
     openFile(path);
 }
 
-// A monster that has a file is saved to it, renamed along with the monster
-// (see savedName_). A new one goes in the collection's folder, named after
-// it.
+// A creature or hazard that has a file is saved to it, renamed along with
+// it (see monster::Document::save). A new one goes in the collection's
+// folder, named after it.
 bool MainWindow::save()
 {
-    finishEdit();
-    QString target = path_;
-    if (path_.isEmpty())
+    QString error;
+    if (!document_.save(monsterList_->folder(), &error))
     {
-        const QString folder = monsterList_->folder();
-        if (!QDir().mkpath(folder))
-        {
-            QMessageBox::warning(this, tr("Save Creature or Hazard"),
-                                 tr("Couldn't create the folder %1.").arg(QDir::toNativeSeparators(folder)));
-            return false;
-        }
-        target = fileFor(folder, monster_.name);
+        return saveFailed(error);
     }
-    else if (monster_.name.trimmed() != savedName_.trimmed())
-    {
-        const QString renamed = fileFor(QFileInfo(path_).absolutePath(), monster_.name, path_);
-        if (renamed != path_ && QFile::rename(path_, renamed))
-        {
-            histories_[renamed] = std::move(histories_[path_]);
-            histories_.erase(path_);
-            target = renamed;
-            path_ = renamed;
-        }
-    }
-    return saveTo(target);
+    saved();
+    return true;
 }
 
 bool MainWindow::saveAs()
 {
-    finishEdit();
-    const QString start = path_.isEmpty() ? fileFor(dialogFolder(), monster_.name) : path_;
+    document_.finishEdit();
+    const QString start = document_.path().isEmpty() ? monster::fileFor(dialogFolder(), monster().name)
+                                                     : document_.path();
     QString path = QFileDialog::getSaveFileName(this, tr("Save Creature or Hazard"), start, tr("Creatures and Hazards (*.json)"));
     if (path.isEmpty())
     {
@@ -742,35 +677,27 @@ bool MainWindow::saveAs()
         path += QStringLiteral(".json");
     }
     QSettings().setValue(kLastFolderKey, QFileInfo(path).absolutePath());
-    return saveTo(path);
+    QString error;
+    if (!document_.saveTo(path, &error))
+    {
+        return saveFailed(error);
+    }
+    saved();
+    return true;
 }
 
-bool MainWindow::saveTo(const QString &path)
+bool MainWindow::saveFailed(const QString &error)
 {
-    QString error;
-    if (!monster_.save(path, &error))
-    {
-        QMessageBox::warning(this, tr("Save Creature or Hazard"),
-                             tr("Couldn't save %1:\n%2")
-                                 .arg(QDir::toNativeSeparators(path), error));
-        return false;
-    }
-    const QString absolute = QFileInfo(path).absoluteFilePath();
-    if (absolute != path_)
-    {
-        // The undo history goes with the monster to its new file.
-        histories_[absolute] = std::move(histories_[path_]);
-        histories_.erase(path_);
-        path_ = absolute;
-    }
-    saved_ = monster_.toJson();
-    savedName_ = monster_.name;
-    QSettings().setValue(kLastMonsterKey, path_);
-    updateModified();
+    QMessageBox::warning(this, tr("Save Creature or Hazard"), error);
+    return false;
+}
+
+void MainWindow::saved()
+{
+    QSettings().setValue(kLastMonsterKey, document_.path());
     monsterList_->rescan();
-    monsterList_->setCurrent(path_);
-    statusBar()->showMessage(tr("Saved %1").arg(QDir::toNativeSeparators(path_)), 5000);
-    return true;
+    monsterList_->setCurrent(document_.path());
+    statusBar()->showMessage(tr("Saved %1").arg(QDir::toNativeSeparators(document_.path())), 5000);
 }
 
 // A copy of the monster, as saved, in a new file next to it (or in the
@@ -781,12 +708,12 @@ void MainWindow::duplicateMonster()
     {
         return;
     }
-    monster::Monster copy = monster_;
-    copy.name = monster_.name.trimmed().isEmpty() ? tr("Unnamed")
-                                                  : tr("%1 (copy)").arg(monster_.name.trimmed());
-    const QString folder = path_.isEmpty() ? monsterList_->folder() : QFileInfo(path_).absolutePath();
+    monster::Monster copy = monster();
+    copy.name = copy.name.trimmed().isEmpty() ? tr("Unnamed") : tr("%1 (copy)").arg(copy.name.trimmed());
+    const QString folder =
+        document_.path().isEmpty() ? monsterList_->folder() : QFileInfo(document_.path()).absolutePath();
     QDir().mkpath(folder);
-    const QString path = fileFor(folder, copy.name);
+    const QString path = monster::fileFor(folder, copy.name);
     QString error;
     if (!copy.save(path, &error))
     {
@@ -800,57 +727,51 @@ void MainWindow::duplicateMonster()
 
 void MainWindow::deleteMonster()
 {
-    const QString name = monster_.name.trimmed().isEmpty() ? (monster_.isHazard() ? tr("this hazard") : tr("this creature")) : monster_.name.trimmed();
-    if (path_.isEmpty())
+    const QString name = document_.displayName();
+    const QString path = document_.path();
+    if (path.isEmpty())
     {
-        // Never saved: nothing on disk, so only the unsaved monster goes.
-        if (modified_ && QMessageBox::question(this, tr("Delete Creature or Hazard"),
-                                               tr("Discard %1? It was never saved.").arg(name)) !=
-                             QMessageBox::Yes)
+        // Never saved: nothing on disk, so only the unsaved one goes.
+        if (document_.modified() &&
+            QMessageBox::question(this, tr("Delete Creature or Hazard"),
+                                  tr("Discard %1? It was never saved.").arg(name)) != QMessageBox::Yes)
         {
             return;
         }
-        modified_ = false;
-        newMonster();
+        startNew(monster::Monster());
         return;
     }
     if (QMessageBox::question(this, tr("Delete Creature or Hazard"),
                               tr("Move %1 (%2) to the trash?")
-                                  .arg(name, QFileInfo(path_).fileName())) != QMessageBox::Yes)
+                                  .arg(name, QFileInfo(path).fileName())) != QMessageBox::Yes)
     {
         return;
     }
-    if (!QFile::moveToTrash(path_))
+    if (!QFile::moveToTrash(path))
     {
         QMessageBox::warning(this, tr("Delete Creature or Hazard"),
-                             tr("Couldn't move %1 to the trash.").arg(QDir::toNativeSeparators(path_)));
+                             tr("Couldn't move %1 to the trash.").arg(QDir::toNativeSeparators(path)));
         return;
     }
-    statusBar()->showMessage(tr("Moved %1 to the trash").arg(QFileInfo(path_).fileName()), 5000);
-    histories_.erase(path_);
+    statusBar()->showMessage(tr("Moved %1 to the trash").arg(QFileInfo(path).fileName()), 5000);
     QSettings().remove(kLastMonsterKey);
-    monster_ = monster::Monster();
-    monster_.theme = themeKey(newTheme_);
-    path_.clear();
-    saved_ = monster_.toJson();
-    savedName_.clear();
-    histories_.erase(QString());
-    showMonster();
+    monster::Monster next;
+    next.theme = themeKey(newTheme_);
+    document_.forgetFile(std::move(next));
     monsterList_->rescan();
     monsterList_->setCurrent(QString());
 }
 
 bool MainWindow::maybeSave()
 {
-    finishEdit();
-    if (!modified_)
+    document_.finishEdit();
+    if (!document_.modified())
     {
         return true;
     }
     const auto answer = QMessageBox::warning(
         this, tr("Unsaved Changes"),
-        tr("%1 has unsaved changes. Save them?")
-            .arg(monster_.name.trimmed().isEmpty() ? (monster_.isHazard() ? tr("This hazard") : tr("This creature")) : monster_.name.trimmed()),
+        tr("%1 has unsaved changes. Save them?").arg(document_.displayName(true)),
         QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
     if (answer == QMessageBox::Save)
     {
@@ -859,8 +780,7 @@ bool MainWindow::maybeSave()
     if (answer == QMessageBox::Discard)
     {
         // The undo steps lead to the discarded changes: they go too.
-        histories_.erase(path_);
-        modified_ = false;
+        document_.discard();
         return true;
     }
     return false;
@@ -868,17 +788,13 @@ bool MainWindow::maybeSave()
 
 void MainWindow::showMonster()
 {
-    editBurst_.stop();
-    beforeEdit_ = monster_;
     loadEditor();
-    updateModified();
-    updateUndoActions();
     renderer_->rebuildNow();
 }
 
 void MainWindow::loadEditor()
 {
-    const bool hazard = monster_.isHazard();
+    const bool hazard = monster().isHazard();
     QWidget *form = hazard ? static_cast<QWidget *>(hazardEditor_) : editor_;
     if (editors_->currentWidget() != form)
     {
@@ -906,112 +822,30 @@ void MainWindow::loadEditor()
     if (hazard)
     {
         editor_->setMonster(nullptr);
-        hazardEditor_->setMonster(&monster_);
+        hazardEditor_->setMonster(document_.editable());
     }
     else
     {
         hazardEditor_->setMonster(nullptr);
-        editor_->setMonster(&monster_);
+        editor_->setMonster(document_.editable());
     }
-}
-
-void MainWindow::updateModified()
-{
-    // Compared with the file, so undoing back to it counts as unchanged.
-    modified_ = monster_.toJson() != saved_;
-    updateTitle();
 }
 
 void MainWindow::updateTitle()
 {
-    setWindowFilePath(path_);
-    const QString name = path_.isEmpty() ? tr("Untitled") : QFileInfo(path_).fileName();
+    const QString &path = document_.path();
+    setWindowFilePath(path);
+    const QString name = path.isEmpty() ? tr("Untitled") : QFileInfo(path).fileName();
     setWindowTitle(name + QStringLiteral("[*]"));
-    setWindowModified(modified_);
+    setWindowModified(document_.modified());
+    undoAction_->setEnabled(document_.canUndo());
+    redoAction_->setEnabled(document_.canRedo());
 }
 
-// The first edit of a burst records the state before it as an undo step.
 void MainWindow::edited()
 {
-    if (!editBurst_.isActive())
-    {
-        History &h = history();
-        h.undo.push_back(beforeEdit_);
-        if (h.undo.size() > kMaxUndo)
-        {
-            h.undo.erase(h.undo.begin());
-        }
-        h.redo.clear();
-    }
-    editBurst_.start();
-    updateModified();
-    updateUndoActions();
+    document_.edited();
     renderer_->edited();
-}
-
-void MainWindow::finishEdit()
-{
-    editBurst_.stop();
-    beforeEdit_ = monster_;
-}
-
-void MainWindow::undo()
-{
-    finishEdit();
-    History &h = history();
-    if (h.undo.empty())
-    {
-        return;
-    }
-    h.redo.push_back(monster_);
-    monster_ = std::move(h.undo.back());
-    h.undo.pop_back();
-    beforeEdit_ = monster_;
-    loadEditor();
-    updateModified();
-    updateUndoActions();
-    renderer_->rebuildNow();
-}
-
-void MainWindow::redo()
-{
-    finishEdit();
-    History &h = history();
-    if (h.redo.empty())
-    {
-        return;
-    }
-    h.undo.push_back(monster_);
-    monster_ = std::move(h.redo.back());
-    h.redo.pop_back();
-    beforeEdit_ = monster_;
-    loadEditor();
-    updateModified();
-    updateUndoActions();
-    renderer_->rebuildNow();
-}
-
-void MainWindow::updateUndoActions()
-{
-    const History &h = history();
-    undoAction_->setEnabled(!h.undo.empty());
-    redoAction_->setEnabled(!h.redo.empty());
-}
-
-void MainWindow::commitChange(monster::Monster before)
-{
-    History &h = history();
-    h.undo.push_back(std::move(before));
-    if (h.undo.size() > kMaxUndo)
-    {
-        h.undo.erase(h.undo.begin());
-    }
-    h.redo.clear();
-    beforeEdit_ = monster_;
-    loadEditor(); // show the new values
-    updateModified();
-    updateUndoActions();
-    renderer_->rebuildNow();
 }
 
 void MainWindow::fillCollectionMenu()
@@ -1080,7 +914,7 @@ void MainWindow::fillCollectionMenu()
             QAction *action = into->addAction(escaped(label), this,
                                               [this, path = entry->path] { switchTo(path); });
             action->setCheckable(true);
-            action->setChecked(QFileInfo(entry->path).absoluteFilePath() == path_);
+            action->setChecked(QFileInfo(entry->path).absoluteFilePath() == document_.path());
             if (!entry->tags.isEmpty())
             {
                 action->setStatusTip(tr("Tags: %1").arg(entry->tags.join(QStringLiteral(", "))));
@@ -1113,7 +947,7 @@ void MainWindow::findMonster()
     auto *list = new MonsterList;
     list->useTagTree();
     list->setFolder(monsterList_->folder());
-    list->setCurrent(path_);
+    list->setCurrent(document_.path());
     layout->addWidget(list);
     // The tags a third of the width at first, then as the user left them.
     if (!list->tagSplitter()->restoreState(QSettings().value(kFindSplitKey).toByteArray()))
@@ -1171,15 +1005,13 @@ void MainWindow::about()
 
 void MainWindow::applyHints()
 {
-    finishEdit();
-    monster::Monster before = monster_;
-    const int filled = monster::applyHints(monster_);
+    int filled = 0;
+    document_.change([&](monster::Monster &m) { filled = monster::applyHints(m); });
     if (filled == 0)
     {
         statusBar()->showMessage(tr("No empty values to fill"), 5000);
         return;
     }
-    commitChange(std::move(before));
     statusBar()->showMessage(tr("Filled %n value(s) from their hints", nullptr, filled), 5000);
 }
 
@@ -1187,19 +1019,16 @@ void MainWindow::setTheme(const QString &key)
 {
     newTheme_ = key;
     QSettings().setValue(kThemeKey, key);
-    if (key == themeKey(monster_.theme))
+    if (key == themeKey(monster().theme))
     {
         return;
     }
-    finishEdit();
-    monster::Monster before = monster_;
-    monster_.theme = key;
-    commitChange(std::move(before));
+    document_.change([&](monster::Monster &m) { m.theme = key; });
 }
 
 scribe::Theme MainWindow::theme() const
 {
-    scribe::Theme theme = scribe::Theme::preset(monster_.theme);
+    scribe::Theme theme = scribe::Theme::preset(monster().theme);
     theme.compactSpacing = compactAction_ && compactAction_->isChecked();
     return theme;
 }
@@ -1211,9 +1040,9 @@ void MainWindow::applyRoadmap(const QString &id)
     {
         return;
     }
-    finishEdit();
+    document_.finishEdit();
     // Unlike the website, ask before replacing what's there.
-    if (monster::roadmapReplacesValues(monster_, *roadmap) &&
+    if (monster::roadmapReplacesValues(monster(), *roadmap) &&
         QMessageBox::question(
             this, tr("Apply Roadmap"),
             tr("Apply the %1 roadmap?\n\nIt sets the benchmarks of Perception, the attributes, "
@@ -1225,9 +1054,7 @@ void MainWindow::applyRoadmap(const QString &id)
     {
         return;
     }
-    monster::Monster before = monster_;
-    monster::applyRoadmap(monster_, *roadmap);
-    commitChange(std::move(before));
+    document_.change([&](monster::Monster &m) { monster::applyRoadmap(m, *roadmap); });
     statusBar()->showMessage(tr("Applied the %1 roadmap").arg(roadmap->title()), 5000);
 }
 
@@ -1455,7 +1282,6 @@ void MainWindow::addModifier(const QString &id)
     {
         return;
     }
-    finishEdit();
     if (modifier->dialog == QLatin1String("options"))
     {
         if (!editOptions(-1, id))
@@ -1465,13 +1291,11 @@ void MainWindow::addModifier(const QString &id)
     }
     else
     {
-        monster::Monster before = monster_;
-        monster::addAppliedModifier(monster_, id, catalogue_);
-        commitChange(std::move(before));
+        document_.change([&](monster::Monster &m) { monster::addAppliedModifier(m, id, catalogue_); });
     }
     // Kept even when it changes nothing at this level (Weak at level 0):
     // the level may change later.
-    statusBar()->showMessage(monster::modifiersInEffect(monster_, catalogue_).back()
+    statusBar()->showMessage(monster::modifiersInEffect(monster(), catalogue_).back()
                                  ? tr("Applied %1").arg(modifier->name)
                                  : tr("Added %1, but it has no effect at this level").arg(modifier->name),
                              5000);
@@ -1479,7 +1303,7 @@ void MainWindow::addModifier(const QString &id)
 
 void MainWindow::editModifier(int index)
 {
-    const QStringList ids = monster::appliedModifiers(monster_);
+    const QStringList ids = monster::appliedModifiers(monster());
     const monster::Modifier *modifier = catalogue_.find(ids.value(index));
     if (!modifier)
     {
@@ -1497,8 +1321,8 @@ void MainWindow::editModifier(int index)
 
 bool MainWindow::editOptions(int index, const QString &id)
 {
-    finishEdit();
-    const QStringList ids = monster::appliedModifiers(monster_);
+    document_.finishEdit();
+    const QStringList ids = monster::appliedModifiers(monster());
     const monster::Modifier *modifier = catalogue_.find(index >= 0 ? ids.value(index) : id);
     if (!modifier)
     {
@@ -1506,34 +1330,21 @@ bool MainWindow::editOptions(int index, const QString &id)
     }
     // The level it comes to: after those before it.
     int level = 0;
-    monster::adjustedUpTo(monster_, catalogue_, index >= 0 ? index : static_cast<int>(ids.size()), &level);
+    monster::adjustedUpTo(monster(), catalogue_, index >= 0 ? index : static_cast<int>(ids.size()), &level);
     OptionsDialog dialog(*modifier, level,
-                         index >= 0 ? monster::modifierOptions(monster_, index) : QJsonObject(), this);
+                         index >= 0 ? monster::modifierOptions(monster(), index) : QJsonObject(), this);
     if (dialog.exec() != QDialog::Accepted)
     {
         return false;
     }
-    monster::Monster before = monster_;
-    if (index >= 0)
-    {
-        monster::setModifierOptions(monster_, index, dialog.options());
-    }
-    else
-    {
-        monster::addAppliedModifier(monster_, modifier->id, catalogue_, dialog.options());
-    }
-    monster::syncGeneratedSpecials(monster_, catalogue_); // its abilities' places in the form
-    if (monster_.toJson() != before.toJson())
-    {
-        commitChange(std::move(before));
-    }
+    setOptions(index, modifier->id, dialog.options());
     return true;
 }
 
 void MainWindow::editMythic(int index)
 {
-    finishEdit();
-    const QStringList ids = monster::appliedModifiers(monster_);
+    document_.finishEdit();
+    const QStringList ids = monster::appliedModifiers(monster());
     if (index < 0)
     {
         index = static_cast<int>(ids.indexOf(monster::mythicId())); // one per creature
@@ -1541,51 +1352,50 @@ void MainWindow::editMythic(int index)
     // The dialog sees the creature as Mythic will: after those before it.
     int level = 0;
     const monster::Monster soFar =
-        monster::adjustedUpTo(monster_, catalogue_, index >= 0 ? index : static_cast<int>(ids.size()), &level);
+        monster::adjustedUpTo(monster(), catalogue_, index >= 0 ? index : static_cast<int>(ids.size()), &level);
     MythicDialog dialog(soFar, level,
-                        index >= 0 ? monster::modifierOptions(monster_, index) : QJsonObject(),
-                        monster_.name, this);
+                        index >= 0 ? monster::modifierOptions(monster(), index) : QJsonObject(),
+                        monster().name, this);
     if (dialog.exec() != QDialog::Accepted)
     {
         return;
     }
-    monster::Monster before = monster_;
-    if (index >= 0)
-    {
-        monster::setModifierOptions(monster_, index, dialog.options());
-    }
-    else
-    {
-        monster::addAppliedModifier(monster_, monster::mythicId(), catalogue_, dialog.options());
-    }
-    monster::syncGeneratedSpecials(monster_, catalogue_); // its abilities' places in the form
-    if (monster_.toJson() == before.toJson())
-    {
-        return; // nothing changed: no undo step
-    }
-    commitChange(std::move(before));
+    setOptions(index, monster::mythicId(), dialog.options());
+}
+
+void MainWindow::setOptions(int index, const QString &id, const QJsonObject &options)
+{
+    document_.change([&](monster::Monster &m) {
+        if (index >= 0)
+        {
+            monster::setModifierOptions(m, index, options);
+        }
+        else
+        {
+            monster::addAppliedModifier(m, id, catalogue_, options);
+        }
+        monster::syncGeneratedSpecials(m, catalogue_); // its abilities' places in the form
+    });
 }
 
 void MainWindow::clearRoadmap()
 {
-    finishEdit();
-    if (monster_.roadmap.isEmpty())
+    if (monster().roadmap.isEmpty())
     {
         statusBar()->showMessage(tr("No roadmap notes to clear"), 5000);
         return;
     }
-    monster::Monster before = monster_;
-    monster_.roadmap.clear();
-    commitChange(std::move(before));
+    document_.change([](monster::Monster &m) { m.roadmap.clear(); });
 }
 
 void MainWindow::exportScribe()
 {
-    const QString base = path_.isEmpty()
+    const QString &open = document_.path();
+    const QString base = open.isEmpty()
                              ? QDir(dialogFolder()).filePath(
-                                   monster_.name.trimmed().isEmpty() ? tr("monster")
-                                                                     : monster_.name.trimmed())
-                             : QFileInfo(path_).absoluteDir().filePath(QFileInfo(path_).completeBaseName());
+                                   monster().name.trimmed().isEmpty() ? tr("monster")
+                                                                      : monster().name.trimmed())
+                             : QFileInfo(open).absoluteDir().filePath(QFileInfo(open).completeBaseName());
     QString path = QFileDialog::getSaveFileName(this, tr("Export Scribe Markdown"),
                                                 base + QStringLiteral(".md"),
                                                 tr("Scribe markdown (*.md);;All files (*)"));
@@ -1595,7 +1405,7 @@ void MainWindow::exportScribe()
     }
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly) ||
-        file.write(scribeText(monster_).toUtf8()) < 0 || !file.commit())
+        file.write(scribeText(monster()).toUtf8()) < 0 || !file.commit())
     {
         QMessageBox::warning(this, tr("Export Scribe Markdown"),
                              tr("Couldn't write %1:\n%2")
@@ -1632,18 +1442,18 @@ void MainWindow::exportPdf(bool a4)
 {
     const QString path = QFileDialog::getSaveFileName(
         this, a4 ? tr("Export PDF (A4 Page)") : tr("Export PDF (Statblock Size)"),
-        exportPath(monster_.name, QStringLiteral(".pdf")), tr("PDF (*.pdf)"));
+        exportPath(monster().name, QStringLiteral(".pdf")), tr("PDF (*.pdf)"));
     if (path.isEmpty())
     {
         return;
     }
     rememberExportFolder(path);
     QApplication::setOverrideCursor(Qt::WaitCursor);
-    const QString text = scribeText(monster_);
+    const QString text = scribeText(monster());
     const scribe::Theme theme = this->theme();
     const std::shared_ptr<scribe::PageLayout> layout =
         a4 ? monster::layoutStatblockOnA4(text, theme) : monster::layoutStatblock(text, theme);
-    const bool ok = layout && monster::writePdf(*layout, path, monster_.name.trimmed());
+    const bool ok = layout && monster::writePdf(*layout, path, monster().name.trimmed());
     QApplication::restoreOverrideCursor();
     if (!ok)
     {
@@ -1657,7 +1467,7 @@ void MainWindow::exportPdf(bool a4)
 void MainWindow::exportPng()
 {
     const QString path = QFileDialog::getSaveFileName(
-        this, tr("Export PNG"), exportPath(monster_.name, QStringLiteral(".png")), tr("PNG (*.png)"));
+        this, tr("Export PNG"), exportPath(monster().name, QStringLiteral(".png")), tr("PNG (*.png)"));
     if (path.isEmpty())
     {
         return;
@@ -1665,7 +1475,7 @@ void MainWindow::exportPng()
     rememberExportFolder(path);
     QApplication::setOverrideCursor(Qt::WaitCursor);
     const std::shared_ptr<scribe::PageLayout> layout =
-        monster::layoutStatblock(scribeText(monster_), theme());
+        monster::layoutStatblock(scribeText(monster()), theme());
     const bool ok = layout && !layout->pages().empty() &&
                     monster::renderPage(*layout, 0, kPngDpi).save(path, "PNG");
     QApplication::restoreOverrideCursor();
@@ -1719,7 +1529,7 @@ QStringList MainWindow::importFiles(const QStringList &paths)
         {
             loaded->theme = themeKey(newTheme_);
         }
-        const QString target = loaded ? fileFor(folder, loaded->name) : QString();
+        const QString target = loaded ? monster::fileFor(folder, loaded->name) : QString();
         if (!loaded || !loaded->save(target))
         {
             skipped << QFileInfo(path).fileName();
@@ -1728,7 +1538,7 @@ QStringList MainWindow::importFiles(const QStringList &paths)
         imported << target;
     }
     monsterList_->rescan();
-    monsterList_->setCurrent(path_);
+    monsterList_->setCurrent(document_.path());
     if (!skipped.isEmpty())
     {
         QMessageBox::warning(this, tr("Import from Website"),
@@ -1748,7 +1558,7 @@ QString MainWindow::scribeText(const monster::Monster &monster) const
 
 void MainWindow::copyScribe()
 {
-    QApplication::clipboard()->setText(scribeText(monster_));
+    QApplication::clipboard()->setText(scribeText(monster()));
     statusBar()->showMessage(tr("Scribe markdown copied to the clipboard"), 5000);
 }
 
@@ -1843,7 +1653,7 @@ void MainWindow::previewHomebrew(const QJsonObject &entry)
     const monster::Catalogue shown = catalogue_.withDraft(std::move(draft));
     // The monster as it is, with the entry in the place of its saved
     // version if it has that one applied, else added last.
-    monster::Monster m = monster_;
+    monster::Monster m = monster();
     const QString saved = monster::kHomebrewPrefix + entry.value(QStringLiteral("id")).toString();
     if (!monster::replaceAppliedModifier(m, saved, monster::kPreviewModifierId))
     {
@@ -1856,7 +1666,7 @@ void MainWindow::previewHomebrew(const QJsonObject &entry)
 
 void MainWindow::reloadHomebrew(bool showProblems)
 {
-    finishEdit();
+    document_.finishEdit();
     monster::reloadHomebrew();
     catalogue_ = monster::loadCatalogue();
     fillRoadmapMenu();

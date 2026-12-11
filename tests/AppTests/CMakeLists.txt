@@ -24,3 +24,4 @@ function(pf2monster_app_test name)
 endfunction()
 
 pf2monster_app_test(RenderSchedulingTests)
+pf2monster_app_test(DocumentFlowTests)

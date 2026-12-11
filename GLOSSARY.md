@@ -27,6 +27,10 @@ A trap, haunt or environmental danger rather than a **Creature**, with its own D
 The phrase for "a **Creature** or a **Hazard**": one file in a **Collection**, and what the editor, list and Find work on. There is no single word for the two.
 _Avoid_: monster, entry, statblock (for the thing being edited)
 
+**Open document**:
+The **Creature or hazard** being edited, with its file, the file as last saved (to tell whether it changed) and its undo history; each file keeps its own history while the app runs. In the code, monster::Document.
+_Avoid_: monster (for the thing being edited)
+
 **Statblock**:
 The rendered, Paizo-style presentation of a **Creature or hazard** after its **Adjustments** and **Templates** apply. What the preview shows and what exports contain.
 _Avoid_: preview (the pane that shows it)
