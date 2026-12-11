@@ -169,6 +169,10 @@ _Avoid_: bestiary, library
 **Collection folder**:
 A subfolder in a **Collection** used to sort its files (Elemental > Fire); shown as a group in menus and trees.
 
+**Favorite folder**:
+A folder the user added to the sidebar of the app's Open, Open Folder, Save As, and Import dialogs, to get back to it quickly (often a **Collection**). Listed below Computer and Home, which are always there.
+_Avoid_: bookmark, shortcut (Qt's word for any sidebar entry)
+
 **Tag**:
 A free-form label the user gives a **Creature or hazard** to find it later; not a Pathfinder trait.
 _Avoid_: trait (a Pathfinder rules term), label

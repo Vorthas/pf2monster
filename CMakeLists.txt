@@ -47,6 +47,8 @@ set(PF2MONSTER_APP_SOURCES
     src/Widgets/AdjustmentEditor.h
     src/Widgets/EntryList.cpp
     src/Widgets/EntryList.h
+    src/Widgets/FavoritesFileDialog.cpp
+    src/Widgets/FavoritesFileDialog.h
     src/Widgets/HazardEditor.cpp
     src/Widgets/HazardEditor.h
     src/Widgets/HelpDialog.cpp

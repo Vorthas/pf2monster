@@ -55,3 +55,6 @@ pf2monster_widget_test(AdjustmentEditorTests
 # folder groups.
 pf2monster_widget_test(MonsterListTests
     MonsterList.cpp MonsterList.h TagCompleter.cpp TagCompleter.h)
+
+# The file dialogs' favorite folders (Todo item 14).
+pf2monster_widget_test(FavoritesFileDialogTests FavoritesFileDialog.cpp FavoritesFileDialog.h)

@@ -13,6 +13,7 @@
 #include "Rendering/RenderScheduler.h"
 #include "Rendering/Theme.h"
 #include "Widgets/AdjustmentEditor.h"
+#include "Widgets/FavoritesFileDialog.h"
 #include "Widgets/HazardEditor.h"
 #include "Widgets/HelpDialog.h"
 #include "Widgets/HomebrewEditors.h"
@@ -611,7 +612,7 @@ void MainWindow::open()
     {
         return;
     }
-    const QString path = QFileDialog::getOpenFileName(
+    const QString path = FavoritesFileDialog::openFile(
         this, tr("Open Creature or Hazard"), dialogFolder(), tr("Creatures and Hazards (*.json);;All files (*)"));
     if (!path.isEmpty())
     {
@@ -622,8 +623,7 @@ void MainWindow::open()
 
 void MainWindow::chooseFolder()
 {
-    const QString folder = QFileDialog::getExistingDirectory(this, tr("Open Folder"),
-                                                             monsterList_->folder());
+    const QString folder = FavoritesFileDialog::existingFolder(this, tr("Open Folder"), monsterList_->folder());
     if (!folder.isEmpty())
     {
         openFolder(folder);
@@ -663,7 +663,7 @@ bool MainWindow::saveAs()
     document_.finishEdit();
     const QString start = document_.path().isEmpty() ? monster::fileFor(dialogFolder(), monster().name)
                                                      : document_.path();
-    QString path = QFileDialog::getSaveFileName(this, tr("Save Creature or Hazard"), start, tr("Creatures and Hazards (*.json)"));
+    QString path = FavoritesFileDialog::saveFile(this, tr("Save Creature or Hazard"), start, tr("Creatures and Hazards (*.json)"));
     if (path.isEmpty())
     {
         return false;
@@ -1414,7 +1414,7 @@ void MainWindow::exportPng()
 // read. The last one imported is opened.
 void MainWindow::importFromWebsite()
 {
-    const QStringList paths = QFileDialog::getOpenFileNames(
+    const QStringList paths = FavoritesFileDialog::openFiles(
         this, tr("Import from Website"), dialogFolder(), tr("Creatures and Hazards (*.json);;All files (*)"));
     if (paths.isEmpty())
     {
