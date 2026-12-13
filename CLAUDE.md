@@ -98,7 +98,10 @@ pending sync is recorded with `--accept FILE`.
   `tests/AppTests` (the main window, compiled from the app's sources via
   `pf2monster_app_objects`; HOME and XDG folders in build/); build/ has
   `-DPF2MONSTER_BUILD_TESTS=ON`, and `tools/buildHook.sh` runs ctest after
-  each C++ edit, `tools/preCommit.sh` before each commit). Before/after
+  each C++ edit, `tools/preCommit.sh` before each commit). The pre-commit
+  hook also checks staged lines in src/ with clang-format (blocks the
+  commit; fix with `git clang-format --staged -- src && git add -u src`)
+  and clang-tidy (warnings only). Before/after
   output: `tools/harness/statblockdump/run.sh <scratch> <label>` before and
   after a change, then `diff -r`; templates:
   `tools/harness/rimebound/run.sh <scratch>`, diffed against
