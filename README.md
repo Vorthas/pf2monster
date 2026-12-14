@@ -66,6 +66,7 @@ If the Pathfinder-Icons font is not installed, any `:a:`, `:aa:`, `:aaa:`, `:f:`
 - References in text such as `[ac]`, `[dex]`, `[dc]`, `[fort]`, and `%` for the creature's name are all replaced in the rendered statblock automatically.
 - Renders the statblock in either the Pathfinder 2e theme or the Starfinder 2e theme (difference being mainly the color of the traits boxes).
 - Export options: Scribe markdown (to a file, or to the clipboard with Ctrl+Shift+C), PDF (statblock size or an A4 page) and PNG at 300 dpi.
+- Export options: Obsidian Pf2e Statblocks plugin: the statblock as a code block for the PF2e Statblocks plugin for Obsidian (creatures only for now).
 - Add Recall Knowledge DCs and skills automatically to a statblock in one of three possible locations.
 - Monsters with separate HP parts, such as hydras, can be created by clicking Add HP Part under the Defense section.  These HP parts are properly rendered in the statblock like Paizo's official hydra statblock.
 - Statblock is rendered with all abilities in alphabetical order automatically, no need to manually reorder them.  Exceptions follow Paizo's printed statblocks, such as Mythic Power always appearing first in the offense section and automatic abilities in the Defense section come before reactions.  Hazards keep their abilities in the order you list them, as Paizo orders them by when they happen.

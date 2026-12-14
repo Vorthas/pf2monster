@@ -60,6 +60,10 @@ namespace monster
         QString title_; // the PDF's title: the name
     };
 
+    // Writes `text` (UTF-8) to `path`; false, with a message for the user
+    // in `error`, if it can't. The markdown exports use it.
+    bool writeTextFile(const QString& path, const QString& text, QString* error = nullptr);
+
     // The file name an export suggests for a creature or hazard called
     // `name`: "Imp_ the_Lantern_.pdf" for "Imp: the/Lantern" and ".pdf".
     QString exportFileName(const QString &name, const QString &suffix);

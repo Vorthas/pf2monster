@@ -9,6 +9,7 @@
 #include "Model/Homebrew.h"
 #include "Model/Mythic.h"
 #include "Model/Roadmaps.h"
+#include "Model/ScribeExport.h"
 #include "Model/TraitNotes.h"
 #include "Rendering/RenderScheduler.h"
 #include "Rendering/Theme.h"
@@ -308,6 +309,11 @@ MainWindow::MainWindow()
     fileMenu->addAction(tr("Export Scribe &Markdown..."), this, &MainWindow::exportScribe);
     fileMenu->addAction(tr("Cop&y Scribe Markdown"), QKeySequence(tr("Ctrl+Shift+C")), this,
                         &MainWindow::copyScribe);
+    exportObsidianAction_ =
+        fileMenu->addAction(tr("Export O&bsidian Markdown..."), this, &MainWindow::exportObsidian);
+    exportObsidianAction_->setStatusTip(tr("A code block for the PF2e Statblocks plugin for Obsidian"));
+    copyObsidianAction_ = fileMenu->addAction(tr("Copy Obsidian Mar&kdown"), this, &MainWindow::copyObsidian);
+    copyObsidianAction_->setStatusTip(exportObsidianAction_->statusTip());
     fileMenu->addAction(tr("Export &PDF (Statblock Size)..."), this, [this] { exportPdf(false); })
         ->setStatusTip(tr("A PDF whose page is the statblock"));
     fileMenu->addAction(tr("Export PDF (A&4 Page)..."), this, [this] { exportPdf(true); })
@@ -813,6 +819,11 @@ void MainWindow::loadEditor()
     for (QMenu *menu : {roadmapMenu_, adjustmentMenu_, templateMenu_})
     {
         menu->menuAction()->setEnabled(!hazard);
+    }
+    // The Obsidian export is for creatures so far (plan 14).
+    for (QAction* action : { exportObsidianAction_, copyObsidianAction_ })
+    {
+        action->setEnabled(!hazard);
     }
     // The hidden form lets go of it.
     if (hazard)
@@ -1487,6 +1498,41 @@ void MainWindow::copyScribe()
 {
     QApplication::clipboard()->setText(statblock(monster()).markdown());
     statusBar()->showMessage(tr("Scribe markdown copied to the clipboard"), 5000);
+}
+
+QString MainWindow::obsidianMarkdown() const
+{
+    const bool withoutLevel = withoutLevelAction_ && withoutLevelAction_->isChecked();
+    // While a homebrew entry is previewed, the catalogue with it in (as
+    // statblock()).
+    if (previewDraft_)
+    {
+        return monster::toObsidian(monster(), catalogue_.withDraft(*previewDraft_), withoutLevel);
+    }
+    return monster::toObsidian(monster(), catalogue_, withoutLevel);
+}
+
+void MainWindow::exportObsidian()
+{
+    const QString path = askExportPath(tr("Export Obsidian Markdown"), QStringLiteral(".md"),
+                                       tr("Obsidian markdown (*.md);;All files (*)"));
+    if (path.isEmpty())
+    {
+        return;
+    }
+    QString error;
+    if (!monster::writeTextFile(path, obsidianMarkdown(), &error))
+    {
+        QMessageBox::warning(this, tr("Export Obsidian Markdown"), error);
+        return;
+    }
+    statusBar()->showMessage(tr("Exported %1").arg(QDir::toNativeSeparators(path)), 5000);
+}
+
+void MainWindow::copyObsidian()
+{
+    QApplication::clipboard()->setText(obsidianMarkdown());
+    statusBar()->showMessage(tr("Obsidian markdown copied to the clipboard"), 5000);
 }
 
 // Sizes the panels from their shares of the width.

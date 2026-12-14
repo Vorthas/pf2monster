@@ -4,6 +4,9 @@
 // The File menu's exports as the main window does them, seen from outside
 // (written before the export recipe moved out of MainWindow):
 //   - Export Scribe Markdown writes what Copy Scribe Markdown copies;
+//   - Export Obsidian Markdown writes what Copy Obsidian Markdown copies:
+//     the code block alone, with Proficiency without Level; both are
+//     greyed for a hazard (added 2026-12-13, plan 14);
 //   - Proficiency without Level reaches the markdown, the PDF and the PNG;
 //     Compact Line Spacing reaches the PDF and the PNG;
 //   - the statblock-size PDF is one page as wide as a Scribe page's text,
@@ -245,7 +248,46 @@ private slots:
     void pngAt300Dpi();
     void compactReachesPdfAndPng();
     void everyExportStartsInTheLastExportFolder();
+    void obsidianIsWhatCopyCopies();
+    void obsidianGreyedForHazards();
 };
+
+void ExportFlowTests::obsidianIsWhatCopyCopies()
+{
+    start();
+    const QString md = exportTo(QStringLiteral("Export Obsidian Markdown..."), QStringLiteral("imp.md"));
+    const QString exported = readText(md);
+    QVERIFY2(exported.startsWith(QStringLiteral("```pf2e-stats\n# Lantern Imp\n## Creature 3\n")),
+             qPrintable(exported));
+    QVERIFY(exported.endsWith(QStringLiteral("\n```\n")));
+    QVERIFY(exported.contains(QStringLiteral("**Perception** +12")));
+    QVERIFY(!exported.contains(QStringLiteral("A paragraph of description"))); // the block only
+    trigger(QStringLiteral("Copy Obsidian Markdown"));
+    QCOMPARE(QApplication::clipboard()->text(), exported);
+
+    setOption(QStringLiteral("Proficiency without Level"), true);
+    trigger(QStringLiteral("Copy Obsidian Markdown"));
+    QVERIFY(QApplication::clipboard()->text().contains(QStringLiteral("**Perception** +9")));
+}
+
+void ExportFlowTests::obsidianGreyedForHazards()
+{
+    start();
+    QAction *exportAction = action(window.get(), QStringLiteral("Export Obsidian Markdown..."));
+    QAction *copyAction = action(window.get(), QStringLiteral("Copy Obsidian Markdown"));
+    QVERIFY(exportAction && copyAction);
+    QVERIFY(exportAction->isEnabled() && copyAction->isEnabled());
+
+    monster::Monster hazard = monster::Monster::newHazard();
+    hazard.name = QStringLiteral("Pit");
+    const QString path = QDir(collection).filePath(QStringLiteral("pit.json"));
+    QVERIFY(hazard.save(path));
+    QVERIFY(window->openFile(path));
+    QVERIFY(!exportAction->isEnabled() && !copyAction->isEnabled());
+
+    QVERIFY(window->openFile(QDir(collection).filePath(QStringLiteral("creature.json"))));
+    QVERIFY(exportAction->isEnabled() && copyAction->isEnabled());
+}
 
 void ExportFlowTests::markdownIsWhatCopyCopies()
 {

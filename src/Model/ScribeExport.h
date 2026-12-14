@@ -21,4 +21,11 @@ namespace monster
     // checks) and Recall Knowledge; nothing below level 1. The applied
     // adjustments are looked up in `catalogue`.
     QString toScribe(const Monster &monster, const Catalogue &catalogue, bool withoutLevel = false);
+
+    // The same Statblock as a code block for the PF2e Statblocks plugin for
+    // Obsidian (plan section 14): "```pf2e-stats" (or "```sf2e-stats" with
+    // the Starfinder theme) through the closing "```", and nothing after
+    // it (no description). Hazards are written too, though the menus offer
+    // it for creatures only so far.
+    QString toObsidian(const Monster& monster, const Catalogue& catalogue, bool withoutLevel = false);
 } // namespace monster

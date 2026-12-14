@@ -5,7 +5,8 @@
 //
 // For each creature or hazard file: writes its Scribe text (as the app
 // exports it, and with Proficiency without Level) to
-// <output>/<n>-<file name>.txt, renders its statblock as the preview does
+// <output>/<n>-<file name>.txt and its Obsidian code block (Export Obsidian
+// Markdown) to <output>/<n>-<file name>.obsidian.md, renders its statblock as the preview does
 // (monster::StatblockExport, the app's options off) and writes a hash of
 // the image to <output>/hashes.txt. Run it before and
 // after a change and diff the two output folders: the text shows what
@@ -15,6 +16,7 @@
 #include "Export/StatblockExport.h"
 #include "Model/Catalogue.h"
 #include "Model/Monster.h"
+#include "Model/ScribeExport.h"
 #include "Rendering/Fonts.h"
 #include "Rendering/PageOutput.h"
 #include "Rendering/Statblock.h"
@@ -105,6 +107,7 @@ int main(int argc, char **argv)
         const QString withoutLevel = monster::StatblockExport(*m, catalogue, lowered).markdown();
         writeText(out.filePath(stem + QStringLiteral(".txt")),
                   QStringLiteral("# %1\n\n%2\n# Proficiency without Level\n\n%3").arg(path, text, withoutLevel));
+        writeText(out.filePath(stem + QStringLiteral(".obsidian.md")), monster::toObsidian(*m, catalogue));
 
         const std::shared_ptr<scribe::PageLayout> layout =
             monster::layoutStatblock(text, shown.theme());

@@ -24,12 +24,18 @@ namespace monster
 
     bool StatblockExport::writeMarkdown(const QString &path, QString *error) const
     {
+        return writeTextFile(path, markdown_, error);
+    }
+
+    bool writeTextFile(const QString& path, const QString& text, QString* error)
+    {
         QSaveFile file(path);
-        if (!file.open(QIODevice::WriteOnly) || file.write(markdown_.toUtf8()) < 0 || !file.commit())
+        if (!file.open(QIODevice::WriteOnly) || file.write(text.toUtf8()) < 0 || !file.commit())
         {
             if (error)
             {
-                *error = tr("Couldn't write %1:\n%2").arg(QDir::toNativeSeparators(path), file.errorString());
+                *error = QCoreApplication::translate("StatblockExport", "Couldn't write %1:\n%2")
+                             .arg(QDir::toNativeSeparators(path), file.errorString());
             }
             return false;
         }
