@@ -192,7 +192,7 @@ namespace monster
         public:
             explicit Writer(bool obsidian) : m_obsidian(obsidian) {}
 
-            QString write(const Monster& input, const Catalogue& catalogue, bool withoutLevel) const;
+            [[nodiscard]] QString write(const Monster& input, const Catalogue& catalogue, bool withoutLevel) const;
 
         private:
             bool m_obsidian;
@@ -202,7 +202,7 @@ namespace monster
             // something to Scribe inside a block (a lone "-", "|", ")",
             // "%", "/" or "=", or a leading ";") escaped so they show as
             // typed; for Obsidian, obsidianText() instead.
-            QString fieldText(const QString& raw) const
+            [[nodiscard]] QString fieldText(const QString& raw) const
             {
                 static const QRegularExpression times(QStringLiteral(R"(\(x(\d+)\))"));
                 QString text = htmlToMarkdown(raw);
@@ -238,7 +238,7 @@ namespace monster
             // exception names a property rune, so it's italic as Paizo
             // prints it ("all damage 5 (except force, *ghost touch*,
             // spirit, or vitality)"), unless it already is.
-            QString resistanceText(const QString& raw) const
+            [[nodiscard]] QString resistanceText(const QString& raw) const
             {
                 static const QRegularExpression ghostTouch(
                     QStringLiteral(R"((?<![*\w])(ghost touch)(?![*\w]))"),
@@ -254,7 +254,7 @@ namespace monster
             // ("info(", "left(", ...), a content definition ("name {"), a
             // reference ("{{name}}") or a directive alone on its line
             // ("pagenumbers", "reset").
-            QString bodyText(const QString& raw) const
+            [[nodiscard]] QString bodyText(const QString& raw) const
             {
                 static const QRegularExpression blockOpen(
                     QStringLiteral(R"(^(\s*(?:watermark|title|head|css|fonts|sticky|info|rules|)"
@@ -288,7 +288,7 @@ namespace monster
             // 2026-10-26). For Obsidian each line after the first is
             // indented `indent` tabs (the plugin's indentation), blank
             // lines dropped (the user, 2026-12-13).
-            QString descriptionText(const QString& raw, int indent = 1) const
+            [[nodiscard]] QString descriptionText(const QString& raw, int indent = 1) const
             {
                 static const QRegularExpression keywords(QStringLiteral(
                     R"((?<![\w*])(Saving Throw|Maximum Duration|Stage [1-6]|Trigger|Effect|)"
@@ -313,14 +313,14 @@ namespace monster
             }
 
             // A note in parentheses after a value, if there is one.
-            QString note(const QString& text) const
+            [[nodiscard]] QString note(const QString& text) const
             {
                 const QString trimmed = text.trimmed();
                 return trimmed.isEmpty() ? QString()
                                          : QStringLiteral(" (%1)").arg(fieldText(trimmed));
             }
 
-            QString actionIcon(const QString& actions) const
+            [[nodiscard]] QString actionIcon(const QString& actions) const
             {
                 const QString key = actions.trimmed().toLower();
                 const char* a = m_obsidian ? "`[one-action]`" : ":a:";
@@ -370,7 +370,7 @@ namespace monster
             // Power's actions), as Paizo prints them: "* *Name* :a: ...";
             // for Obsidian an indented list item, "\t- *Name* ..." (the
             // user, 2026-12-13; to look at again).
-            QString specialLine(const Special& special, bool bullet = false) const
+            [[nodiscard]] QString specialLine(const Special& special, bool bullet = false) const
             {
                 const QString name = fieldText(special.name).simplified();
                 QString line = !bullet      ? QStringLiteral("**%1**").arg(name)
@@ -399,7 +399,7 @@ namespace monster
             // `hazard`: no action icon unless the Strike has one set (GM
             // Core prints most hazard Strikes without); a creature's
             // default is one action.
-            QString strikeLine(const Strike& strike, bool hazard = false) const
+            [[nodiscard]] QString strikeLine(const Strike& strike, bool hazard = false) const
             {
                 const QString type = strike.type.trimmed().isEmpty()
                                          ? QStringLiteral("Melee")
@@ -431,7 +431,7 @@ namespace monster
             // *phase bolt*"). Italics typed around single spells (the site
             // writes <i>...</i>) are dropped first, so they don't double
             // up.
-            QString spellList(const QString& raw) const
+            [[nodiscard]] QString spellList(const QString& raw) const
             {
                 QString list = fieldText(raw).simplified();
                 list.remove(QLatin1Char('*'));
@@ -497,11 +497,11 @@ namespace monster
             // "**Arcane Innate Spells** DC 29, attack +21; **5th**
             // *fireball*; **Cantrips (6th)** *light*; **Constant (3rd)**
             // *see the unseen*".
-            QString spellLine(const QString& title, const Value& focusPoints, const Stat& dc,
-                              const QString& dcValue, const Stat& attack,
-                              const QString& attackValue, const QString& extraNote,
-                              const std::array<QString, kSpellRanks>& spells,
-                              const Value& cantripLevel, const QString& constant, int level) const
+            [[nodiscard]] QString spellLine(const QString& title, const Value& focusPoints, const Stat& dc,
+                                            const QString& dcValue, const Stat& attack,
+                                            const QString& attackValue, const QString& extraNote,
+                                            const std::array<QString, kSpellRanks>& spells,
+                                            const Value& cantripLevel, const QString& constant, int level) const
             {
                 QString line = QStringLiteral("**%1**").arg(title);
                 QStringList head;
@@ -559,7 +559,7 @@ namespace monster
             // leading ";" added by block()); Obsidian: "==Rare==
             // ==Medium== ...", each title-cased (the plugin shows
             // Starfinder traits as written).
-            QString traitRow(const Monster& m) const
+            [[nodiscard]] QString traitRow(const Monster& m) const
             {
                 QStringList traits;
                 for (const QString& trait : m.traits.split(QLatin1Char(','), Qt::SkipEmptyParts))
@@ -642,7 +642,7 @@ namespace monster
 
             // The block: name, label and level, traits, then the entries,
             // each its own paragraph; "-" is a rule. No newline at the end.
-            QString block(const Monster& m, const QString& label, const QStringList& entries) const
+            [[nodiscard]] QString block(const Monster& m, const QString& label, const QStringList& entries) const
             {
                 const QString shownLevel = m.showlevel.isEmpty() ? m.level.text().trimmed()
                                                                  : m.showlevel.text().trimmed();
@@ -682,8 +682,8 @@ namespace monster
             // ("---") apart by a blank line (a rule right under text would
             // make it a heading). Lines inside an entry end in two spaces,
             // a line break whatever the vault's "Strict line breaks" says.
-            QString obsidianBlock(const Monster& m, const QString& head, const QString& traits,
-                                  const QStringList& entries) const
+            [[nodiscard]] QString obsidianBlock(const Monster& m, const QString& head, const QString& traits,
+                                                const QStringList& entries) const
             {
                 QStringList paragraphs{ head, QStringLiteral("---") };
                 if (!traits.isEmpty())
@@ -714,7 +714,7 @@ namespace monster
                        QStringLiteral("\n```");
             }
 
-            QStringList hazardEntries(const StatblockContent& content) const;
+            [[nodiscard]] QStringList hazardEntries(const StatblockContent& content) const;
         };
 
         // A hazard's statblock entries, as GM Core prints them (plan 13):
@@ -1003,15 +1003,15 @@ namespace monster
                     }
                     return defense && s->actions == QLatin1String("reaction") ? 2 : 1;
                 };
-                std::stable_sort(section.begin(), section.end(), [&](const Special* a, const Special* b)
-                                 {
-                                     if (rank(a) != rank(b))
-                                     {
-                                         return rank(a) < rank(b);
-                                     }
-                                     return fieldText(a->name).simplified().compare(fieldText(b->name).simplified(),
-                                                                                    Qt::CaseInsensitive) < 0;
-                                 });
+                std::ranges::stable_sort(section, [&](const Special* a, const Special* b)
+                                         {
+                                             if (rank(a) != rank(b))
+                                             {
+                                                 return rank(a) < rank(b);
+                                             }
+                                             return fieldText(a->name).simplified().compare(fieldText(b->name).simplified(),
+                                                                                            Qt::CaseInsensitive) < 0;
+                                         });
                 for (const Special* entry : section)
                 {
                     const Special& special = *entry;
@@ -1080,10 +1080,10 @@ namespace monster
                 addSkill(lore.name.trimmed().isEmpty() ? QStringLiteral("lore") : fieldText(lore.name).simplified(),
                          lore);
             }
-            std::stable_sort(skillEntries.begin(), skillEntries.end(), [](const auto& a, const auto& b)
-                             {
-                                 return a.first.compare(b.first, Qt::CaseInsensitive) < 0;
-                             });
+            std::ranges::stable_sort(skillEntries, [](const auto& a, const auto& b)
+                                     {
+                                         return a.first.compare(b.first, Qt::CaseInsensitive) < 0;
+                                     });
             QStringList skills;
             for (const auto& entry : skillEntries)
             {

@@ -309,11 +309,11 @@ MainWindow::MainWindow()
     fileMenu->addAction(tr("Export Scribe &Markdown..."), this, &MainWindow::exportScribe);
     fileMenu->addAction(tr("Cop&y Scribe Markdown"), QKeySequence(tr("Ctrl+Shift+C")), this,
                         &MainWindow::copyScribe);
-    exportObsidianAction_ =
+    m_exportObsidianAction =
         fileMenu->addAction(tr("Export O&bsidian Markdown..."), this, &MainWindow::exportObsidian);
-    exportObsidianAction_->setStatusTip(tr("A code block for the PF2e Statblocks plugin for Obsidian"));
-    copyObsidianAction_ = fileMenu->addAction(tr("Copy Obsidian Mar&kdown"), this, &MainWindow::copyObsidian);
-    copyObsidianAction_->setStatusTip(exportObsidianAction_->statusTip());
+    m_exportObsidianAction->setStatusTip(tr("A code block for the PF2e Statblocks plugin for Obsidian"));
+    m_copyObsidianAction = fileMenu->addAction(tr("Copy Obsidian Mar&kdown"), this, &MainWindow::copyObsidian);
+    m_copyObsidianAction->setStatusTip(m_exportObsidianAction->statusTip());
     fileMenu->addAction(tr("Export &PDF (Statblock Size)..."), this, [this] { exportPdf(false); })
         ->setStatusTip(tr("A PDF whose page is the statblock"));
     fileMenu->addAction(tr("Export PDF (A&4 Page)..."), this, [this] { exportPdf(true); })
@@ -821,7 +821,7 @@ void MainWindow::loadEditor()
         menu->menuAction()->setEnabled(!hazard);
     }
     // The Obsidian export is for creatures so far (plan 14).
-    for (QAction* action : { exportObsidianAction_, copyObsidianAction_ })
+    for (QAction* action : { m_exportObsidianAction, m_copyObsidianAction })
     {
         action->setEnabled(!hazard);
     }

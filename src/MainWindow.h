@@ -130,7 +130,7 @@ private:
     // The PF2e Statblocks code block for Obsidian (plan section 14), with
     // the catalogue and Proficiency without Level the Statblock shows.
     // Creatures only so far: greyed for a hazard (loadEditor()).
-    QString obsidianMarkdown() const;
+    [[nodiscard]] QString obsidianMarkdown() const;
     void exportObsidian();
     void copyObsidian();
     void exportPdf(bool a4);
@@ -169,8 +169,8 @@ private:
     QMenu *templateMenu_ = nullptr;
     QAction *folderAction_ = nullptr;
     QAction *importAction_ = nullptr;
-    QAction* exportObsidianAction_ = nullptr;
-    QAction* copyObsidianAction_ = nullptr;
+    QAction* m_exportObsidianAction = nullptr;
+    QAction* m_copyObsidianAction = nullptr;
     MonsterEditor *editor_ = nullptr;
     HazardEditor *hazardEditor_ = nullptr; // for a hazard (plan 13)
     QStackedWidget *editors_ = nullptr;    // the two forms, one shown
