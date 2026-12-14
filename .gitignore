@@ -39,3 +39,7 @@ tools/Measurements.txt
 tools/improvements/
 # Harness baselines: made from the local test/ creatures
 tools/baselines/
+
+# Drift records (local: tools/renderingDrift.sh compares with the sister
+# project checked out beside this one)
+tools/renderingDrift/
